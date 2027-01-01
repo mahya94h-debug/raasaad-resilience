@@ -18,7 +18,7 @@ function captureLeaseTests(PDO $pdo, App $app, array $serviceAuth): void
     $pdo->exec("UPDATE resilience_captures SET status = 'failed' WHERE status = 'queued'");
     $source = $pdo->query("SELECT id FROM resilience_sources WHERE tenant_id IS NULL AND status = 'active' LIMIT 1")->fetch();
     check(is_array($source), 'worker test requires an active global source');
-    $pdo->prepare("UPDATE resilience_sources SET robots_policy_status = 'available' WHERE id = ?")->execute([$source['id']]);
+    $pdo->prepare("UPDATE resilience_sources SET robots_policy_status = 'available', robots_policy_content = '' WHERE id = ?")->execute([$source['id']]);
     $payload = json_encode([
         'sourceId'=>$source['id'],'path'=>'/worker-test',
         'idempotencyKey'=>'worker-lease-test-key-0001',
