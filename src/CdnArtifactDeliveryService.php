@@ -28,6 +28,7 @@ final class CdnArtifactDeliveryService
         if (!in_array($method,['GET','HEAD'],true)) {
             return $this->json(405,['error'=>'method_not_allowed'],['Allow'=>'GET, HEAD, OPTIONS']);
         }
+        if (preg_match('/%(?:2f|5c|00)/i',$file)) { return $this->json(404,['error'=>'not_found']); }
         $library=rawurldecode($library);
         $version=rawurldecode($version);
         $file=rawurldecode($file);
@@ -73,7 +74,12 @@ final class CdnArtifactDeliveryService
         ];
         $verified=strtotime((string)$artifact['verified_at']);
         if ($verified!==false) { $responseHeaders['Last-Modified']=gmdate('D, d M Y H:i:s',$verified).' GMT'; }
-        if ($ifNoneMatch===$etag || trim($ifNoneMatch)==='*') {
+        $etagMatch=false;
+        foreach (explode(',',$ifNoneMatch) as $candidate) {
+            $candidate=trim($candidate);
+            if ($candidate==='*' || preg_replace('/^W\\//','',$candidate)===$etag) { $etagMatch=true; break; }
+        }
+        if ($etagMatch) {
             unset($responseHeaders['Content-Length']);
             return ['status'=>304,'headers'=>$responseHeaders,'body'=>''];
         }
