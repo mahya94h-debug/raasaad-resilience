@@ -135,8 +135,9 @@ final class CdnDependencyAuditService
         $segments=array_merge(['cdnjs',$library,$version],explode('/',$file));
         return ['provider'=>'cdnjs','status'=>'candidate_not_verified',
             'candidateLocalUrl'=>'https://cdn.raasaad.ir/'.implode('/',array_map('rawurlencode',$segments)),
-            'availabilityCheckUrl'=>'https://cdn.raasaad.ir/v1/cdn/search?q='.rawurlencode($library).'&provider=cdnjs',
-            'reason'=>'Candidate mapping only; confirm the exact file appears as available_verified in the RaaSaaD catalog.'];
+            'availabilityCheckUrl'=>'https://cdn.raasaad.ir/v1/cdn/availability',
+            'availabilityRequest'=>['provider'=>'cdnjs','package'=>$library,'version'=>$version,'path'=>$file],
+            'reason'=>'Candidate mapping only; submit this exact coordinate to the batch artifact-availability API.'];
     }
 
     private function jsdelivr(string $path): ?array

@@ -103,6 +103,7 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [x] Add independent operator rights review for extracted npm static files, including file-level license evidence, attribution, deny/revoke and audit.
 - [x] Publish individually approved npm static files through immutable jsDelivr-compatible URLs with parent-rights revalidation, private object verification and bounded revocation-aware caching.
 - [x] Add a batch npm static-file availability API that exposes local URLs and SRI only for fully verified, independently approved files.
+- [x] Add exact cdnjs artifact availability checks so offline site-audit candidates can be verified by package, version and file path before migration.
 - [ ] Add npm package-file availability inventory, dependency-graph closure reporting and npm CLI outage integration tests.
 - [x] Integrate safe extraction with private content-addressed storage, per-file scanning, strict package/global quotas and rights-pending file records; no public delivery.
 - [ ] Add file-level rights review and local jsDelivr-compatible static-file URLs.
