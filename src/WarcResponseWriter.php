@@ -90,6 +90,7 @@ final class WarcResponseWriter
                 $bits -= 5;
                 $encoded .= $alphabet[($buffer >> $bits) & 31];
             }
+            $buffer &= (1 << $bits) - 1;
         }
         if ($bits > 0) {
             $encoded .= $alphabet[($buffer << (5 - $bits)) & 31];
