@@ -31,10 +31,11 @@ function npmRegistryReadTests(PDO $pdo): void
     putenv('RESILIENCE_OBJECT_STORE_ROOT='.$objectRoot);
 
     $queue = $pdo->prepare(
-        "INSERT INTO resilience_npm_change_queue (package_name,last_change_seq,is_deleted,status,updated_at)
-         VALUES (:name,:seq,0,'metadata_fetched',:updated)
+        "INSERT INTO resilience_npm_change_queue
+         (package_name,last_change_seq,is_deleted,status,last_seen_at,created_at,updated_at)
+         VALUES (:name,:seq,0,'metadata_fetched',:seen,:created,:updated)
          ON CONFLICT(package_name) DO UPDATE SET last_change_seq=excluded.last_change_seq,
-           is_deleted=0,status='metadata_fetched',updated_at=excluded.updated_at"
+           is_deleted=0,status='metadata_fetched',last_seen_at=excluded.last_seen_at,updated_at=excluded.updated_at"
     );
     $metadataInsert = $pdo->prepare(
         "INSERT INTO resilience_npm_package_metadata
@@ -52,7 +53,7 @@ function npmRegistryReadTests(PDO $pdo): void
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         $now = gmdate('c');
         $seq = 'registry-read-' . substr(hash('sha256',$name),0,12);
-        $queue->execute(['name'=>$name,'seq'=>$seq,'updated'=>$now]);
+        $queue->execute(['name'=>$name,'seq'=>$seq,'seen'=>$now,'created'=>$now,'updated'=>$now]);
         $metadataInsert->execute([
             'name'=>$name,'seq'=>$seq,'modified'=>$now,'latest'=>$latest,
             'count'=>count($versions),'sha'=>hash('sha256',$json),'json'=>$json,
