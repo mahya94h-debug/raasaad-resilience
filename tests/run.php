@@ -202,6 +202,9 @@ npmTarballValidatorTests();
 require __DIR__ . '/npm_tarball_ingestion_test.php';
 npmTarballIngestionTests($pdo);
 
+require __DIR__ . '/npm_package_file_extraction_test.php';
+npmPackageFileExtractionTests($pdo);
+
 require __DIR__ . '/npm_registry_read_test.php';
 npmRegistryReadTests($pdo);
 

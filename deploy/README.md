@@ -175,3 +175,8 @@ Apply migration 020 to the shared control-plane SQLite database used by npm repl
 ### Google Fonts explicit family discovery
 
 Apply migration 021 to the same persistent control-plane database used by the CDN review API. Keep the google-fonts provider disabled by default; enable it only for an operator-approved discovery window. Run the one-shot command with explicit family and weights, for example: php bin/discover-google-fonts-once.php --family='Roboto' --weights=400,700 --italic=0 --display=swap. It creates version-pinned WOFF2 candidates with rights still pending; it does not download binaries. There is intentionally no recurring timer until an operator-keyed family catalog or participating-site dependency feed is available. Do not approve a font family until its canonical license and notice evidence has been reviewed.
+
+
+### Private npm package file extraction
+
+Apply migration 022 to the shared control-plane database. Configure deploy/env/npm-file-extraction.env.example with the same persistent DSN used by npm registry and ingestion workers. Ensure the object store and quarantine directories are private and writable only by the worker identity, and ClamAV is available. Extraction is operator-invoked per exact parent artifact ID; there is no timer. It only creates private file candidates in pending_rights_review. Parent package license approval is not inherited as permission to publish every file. See docs/NPM-PACKAGE-FILE-EXTRACTION.md. No public static-file route is part of this stage.
