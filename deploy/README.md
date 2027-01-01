@@ -143,3 +143,20 @@ journalctl -u raasaad-resilience-npm-replication.service
 
 The follower uses the documented `replicate.npmjs.com/registry/_changes` endpoint with `since` and `limit`. It does not use deprecated `include_docs`, attachments, or legacy streaming modes. It queues package identifiers and deletion events only; package metadata and tarball retrieval are separate future stages. No package is automatically approved or published.
 \n\n### npm metadata worker\n\nInstall `raasaad-resilience-npm-metadata.service` and `.timer` only after migration 018 is applied to the same persistent database used by the API and npm replication worker. Reuse the reviewed `/etc/raasaad-resilience/npm-replication.env` file. The worker fetches abbreviated package metadata only; it does not download tarballs or publish files.\n\n\n### npm tarball candidate discovery\n\nApply migration 019 to the same persistent database used by the npm replication and metadata workers. Install `raasaad-resilience-npm-candidates.service` and `.timer` only in staging after verifying the shared DSN and enabling the npm provider under a reviewed policy revision. This worker reads local metadata snapshots only; it has no network access and creates review-pending candidate records. It does not download tarballs or publish files.\n
+
+### Operator-gated npm tarball ingestion
+
+This is a manual one-artifact operation, not a timer or bulk mirror. Apply migrations 016–019 through the reviewed migration process to the same persistent database used by the control-plane API and npm metadata workers. Do not use the release-local SQLite fallback. The npm provider must be explicitly enabled, and an operator must approve each artifact after reviewing its license and attribution evidence. The artifact must be in `eligible_pending_ingestion` with `redistribution_status=approved`.
+
+1. Install `deploy/env/npm-ingestion.env.example` as `/etc/raasaad-resilience/npm-ingestion.env`, root-owned and mode 0640. Set the shared database DSN and private roots; never commit secrets.
+2. Ensure the dedicated worker identity can write only to the private object and npm quarantine roots and can access the ClamAV socket. Ensure the object root is outside every web document root.
+3. Install `raasaad-resilience-npm-ingest@.service`; run `systemd-analyze verify` before daemon reload. Do not enable a timer.
+4. Review the artifact ID and rights decision, then run one artifact manually:
+
+```sh
+php /opt/raasaad-resilience/current/bin/ingest-npm-tarball-once.php --artifact-id=APPROVED_ARTIFACT_UUID
+# Or, after installing the reviewed template:
+systemctl start 'raasaad-resilience-npm-ingest@APPROVED_ARTIFACT_UUID.service'
+```
+
+The worker streams at most 100 MiB, checks all stored strong SRI digests, validates the tar without extracting or executing package code, binds `package/package.json` to the exact package/version, and requires ClamAV to report clean. Scanner outage is a retryable hard failure; infected or structurally invalid content is quarantined. No public npm endpoint or upstream fallback is enabled by this stage. No production service should be installed or started without separate explicit deployment approval.
