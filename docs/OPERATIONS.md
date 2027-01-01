@@ -33,3 +33,8 @@ A release must have passing CI, reviewed migrations, documented rollback, securi
 Run one lease at a time with `php bin/worker-once.php` under a dedicated unprivileged worker account. Set `RESILIENCE_CONTROL_PLANE_URL`, `RESILIENCE_WORKER_TOKEN` and `RESILIENCE_OBJECT_STORE_ROOT` through a root-owned environment file with restrictive permissions. The object-store root must be outside every web document root and accessible only to the worker/service identities that require it.
 
 A supervisor may restart the one-shot process after it exits. Configure bounded restart rate, memory/CPU limits, a read-only application tree, writable access only to the object store and required temporary paths, and firewall egress limited to the control plane plus public TCP/443. Do not expose the control-plane API or object-store directory publicly. No systemd unit or production deployment is included by this change.
+
+
+## Object-store integrity audit
+
+Run `php bin/audit-object-store.php` with `RESILIENCE_OBJECT_STORE_ROOT` set to the private object-store directory. The command performs a read-only scan of digest-sharded objects, verifies each file's SHA-256 against its object name, and reports unexpected entries. Exit code 0 means no corruption or unexpected entries; exit code 2 means the scan completed but found anomalies; exit code 1 means the audit could not run. It never deletes or repairs data. Preserve the report and investigate/quarantine anomalies through a separately reviewed recovery procedure.
