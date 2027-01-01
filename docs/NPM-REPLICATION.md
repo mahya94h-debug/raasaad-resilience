@@ -47,4 +47,4 @@ Enable only after confirming:
 3. the worker DB identity has least-privilege access to provider state, sync state and the npm queue;
 4. the official replication endpoint is reachable and its rate/response behaviour is monitored.
 
-No production host is modified by this repository change. The worker does not fetch package packuments or tarballs and does not change artifact rights or delivery state.
+No production host is modified by this repository change. The separate bounded metadata worker is documented in [NPM-PACKAGE-METADATA.md](NPM-PACKAGE-METADATA.md). It retrieves abbreviated packuments for queued public package IDs; it still does not fetch tarballs, approve redistribution, or publish package files.
