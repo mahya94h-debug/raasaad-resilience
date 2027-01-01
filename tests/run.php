@@ -146,4 +146,7 @@ robotsPolicyTests();
 require __DIR__ . '/capture_lease_test.php';
 captureLeaseTests($pdo, $app, $auth);
 
+require __DIR__ . '/public_address_policy_test.php';
+publicAddressPolicyTests();
+
 echo "Control-plane integration tests passed.\n";
