@@ -1,5 +1,5 @@
 [Unit]
-Description=RaaSaaD operator-approved cdnjs artifact ingestion queue
+Description=RaaSaaD operator-approved cdnjs and jsDelivr artifact ingestion queue
 After=network-online.target clamav-daemon.service
 Wants=network-online.target
 Requires=clamav-daemon.service
