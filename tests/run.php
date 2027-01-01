@@ -178,6 +178,9 @@ cdnjsCatalogSyncTests($pdo);
 require __DIR__ . '/jsdelivr_data_connector_test.php';
 jsDelivrDataConnectorTests();
 
+require __DIR__ . '/jsdelivr_catalog_sync_test.php';
+jsdelivrCatalogSyncTests($pdo);
+
 require __DIR__ . '/npm_replication_test.php';
 npmReplicationTests($pdo);
 
