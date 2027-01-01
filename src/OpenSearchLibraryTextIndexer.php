@@ -23,10 +23,10 @@ final class OpenSearchLibraryTextIndexer
         if (!is_array($parts) || ($parts['scheme'] ?? '') !== 'https' || empty($parts['host']) ||
             isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment']) ||
             (isset($parts['path']) && $parts['path'] !== '' && $parts['path'] !== '/') ||
-            (isset($parts['port']) && $parts['port'] !== 443) ||
+            (isset($parts['port']) && ($parts['port'] < 1 || $parts['port'] > 65535)) ||
             !preg_match('/^[a-z0-9][a-z0-9_-]{0,180}$/D', $index) ||
-            (($username === null) !== ($password === null)) ||
-            ($caFile !== null && ($caFile === '' || !is_file($caFile) || !is_readable($caFile))) ||
+            (($username === null) !== ($password === null) || ($username !== null && ($username === '' || $password === ''))) ||
+            ($caFile === null || $caFile === '' || !is_file($caFile) || !is_readable($caFile)) ||
             $timeout < 2 || $timeout > 120 || !function_exists('curl_init')) {
             throw new RuntimeException('Invalid OpenSearch library indexer configuration.');
         }
@@ -132,6 +132,9 @@ final class OpenSearchLibraryTextIndexer
         if ($body !== null) { $headers[] = 'Content-Type: ' . $contentType; }
         curl_setopt_array($curl, [
             CURLOPT_CUSTOMREQUEST=>$method,
+            CURLOPT_NOBODY=>($method === 'HEAD'),
+            CURLOPT_FOLLOWLOCATION=>false,
+            CURLOPT_MAXREDIRS=>0,
             CURLOPT_RETURNTRANSFER=>true,
             CURLOPT_CONNECTTIMEOUT=>5,
             CURLOPT_TIMEOUT=>$this->timeout,
