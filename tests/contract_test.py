@@ -76,7 +76,7 @@ class ArchiveContractTests(unittest.TestCase):
             fail['requestBody']['content']['application/json']['schema']['required'],
             ['leaseToken', 'errorCode']
         )
-        self.assertNotIn('workerBearer', SPEC['components']['securitySchemes']['serviceBearer'].get('description', ''))
+        self.assertEqual(SPEC['components']['securitySchemes']['workerBearer']['bearerFormat'], 'dedicated worker credential')
 
     def test_source_requires_rights_and_policy(self):
         schema = SPEC['components']['schemas']['SourceCreate']
