@@ -2,16 +2,22 @@
 
 ## Current state
 
-Foundation repository only. No production service, endpoint, storage bucket, backup agent or user-facing portal is deployed yet.
+An internal PHP control-plane prototype exists. It can register sources in a pending-review state and enqueue idempotent capture requests after operator approval. There is no capture worker, object storage, customer portal, backup/restore service or production deployment. The prototype must remain private.
+
+## Local verification
+
+See [Control-plane development](CONTROL-PLANE.md). CI runs the PHP 8.3 control-plane integration tests and Python API-contract tests.
 
 ## Before any staging deployment
 
 1. Select an isolated host and storage backend; do not reuse the RaaSaaD search host as the only copy.
-2. Establish separate staging credentials and managed secrets.
-3. Configure monitoring for queue age, capture failures, storage capacity, replication lag, integrity failures and restore outcomes.
-4. Set quotas and operator pause/kill switches.
-5. Test backup, deletion, key rotation and full restore.
-6. Document rollback and incident contacts.
+2. Validate the selected production database driver and schema migrations.
+3. Establish separate staging credentials and managed secrets.
+4. Put the API behind a private network boundary and TLS; restrict worker egress.
+5. Establish monitoring for queue age, capture failures, storage capacity, replication lag, integrity failures and restore outcomes.
+6. Set quotas and operator pause/kill switches.
+7. Test backup, deletion, key rotation and full restore.
+8. Document rollback and incident contacts.
 
 ## Offline readiness
 
