@@ -23,6 +23,22 @@ registry=https://cdn.raasaad.ir/npm/
 
 Always copy the exact URL and SRI value from the live RaaSaaD catalog. The examples above must not be copied as-is unless those exact artifacts appear as verified in the catalog.
 
+## Google Fonts WOFF2 files
+
+After a family has been discovered, its license reviewed, and each binary ingested and verified, the local WOFF2 route is:
+
+```css
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://cdn.raasaad.ir/fonts/google/Roboto/v30/Roboto-Regular.woff2') format('woff2');
+}
+```
+
+This binary route is implemented in the repository but is not production-live until the CDN host, TLS, Nginx internal object location and verified local objects are deployed. There is not yet a local CSS2 stylesheet generator; do not point sites at this route until the asset status API confirms the file is available.
+
 ## Production integration rules
 
 - Pin exact versions. Do not use `latest`, `@3`, semver ranges, mutable tags or unversioned paths.
