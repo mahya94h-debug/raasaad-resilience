@@ -2,15 +2,26 @@
 
 declare(strict_types=1);
 
-use Raasaad\\Resilience\\ContentAddressedFilesystemStore;
-use Raasaad\\Resilience\\LibraryPdfIntakeService;
+use Raasaad\Resilience\ContentAddressedFilesystemStore;
+use Raasaad\Resilience\LibraryPdfIntakeService;
 
 function libraryPdfIntakeTests(PDO $pdo): void
 {
-    $item = $pdo->query("SELECT id FROM resilience_library_items WHERE status='approved' ORDER BY created_at LIMIT 1")->fetchColumn();
+    $item = $pdo->query("SELECT id FROM resilience_library_items WHERE status='pending_review' ORDER BY created_at LIMIT 1")->fetchColumn();
     if (!$item) {
-        throw new RuntimeException('Library PDF intake fixture requires an approved catalog item.');
+        throw new RuntimeException('Library PDF intake fixture requires a pending catalog item.');
     }
+    $gateRoot = sys_get_temp_dir() . '/raasaad-library-deny-' . bin2hex(random_bytes(4));
+    $notApproved = new LibraryPdfIntakeService($pdo, new ContentAddressedFilesystemStore($gateRoot . '/objects'), $gateRoot . '/quarantine', static fn(string $path): array => ['status'=>'clean','engine'=>'test-av','version'=>'1.0'], 4096);
+    $pendingInput = fopen('php://temp','w+b'); fwrite($pendingInput,"%PDF-1.7\\n%%EOF\\n"); rewind($pendingInput);
+    try {
+        $notApproved->ingest((string)$item,$pendingInput,'pending.pdf','application/pdf');
+        throw new RuntimeException('Pending rights review must block file intake.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage() === 'Pending rights review must block file intake.') { throw $e; }
+    } finally { fclose($pendingInput); }
+    // Test fixture simulates a separately completed operator rights decision.
+    $pdo->prepare("UPDATE resilience_library_items SET status='approved' WHERE id=:id")->execute(['id'=>$item]);
     $root = sys_get_temp_dir() . '/raasaad-library-pdf-' . bin2hex(random_bytes(6));
     $store = new ContentAddressedFilesystemStore($root . '/objects');
     $scannerCalls = 0;
