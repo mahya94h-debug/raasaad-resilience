@@ -18,6 +18,7 @@ try {
     $pdfinfo=getenv('RESILIENCE_PDFINFO_BIN') ?: '/usr/bin/pdfinfo';
     $pdftoppm=getenv('RESILIENCE_PDFTOPPM_BIN') ?: '/usr/bin/pdftoppm';
     $tesseract=getenv('RESILIENCE_TESSERACT_BIN') ?: '/usr/bin/tesseract';
+    $pdftotext=getenv('RESILIENCE_PDFTOTEXT_BIN') ?: '/usr/bin/pdftotext';
     $prlimit=getenv('RESILIENCE_PRLIMIT_BIN') ?: '/usr/bin/prlimit';
     $languages=getenv('RESILIENCE_PDF_OCR_LANGUAGES') ?: 'fas+eng';
     $maxPages=filter_var(getenv('RESILIENCE_PDF_OCR_MAX_PAGES') ?: '50',FILTER_VALIDATE_INT);
@@ -29,7 +30,7 @@ try {
     // Migrations are applied separately. Language packs must already be installed and verified.
     $db=new PDO($dsn,$dbUser,$dbPassword,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
     $store=new ContentAddressedFilesystemStore($objectRoot,true);
-    $extractor=new PdfOcrExtractor($pdfinfo,$pdftoppm,$tesseract,$prlimit,$languages,$maxPages,
+    $extractor=new PdfOcrExtractor($pdfinfo,$pdftoppm,$tesseract,$pdftotext,$prlimit,$languages,$maxPages,
         4000000,20971520,200000,10000000,$totalWall);
     $service=new LibraryPdfTextPersistenceService($db,$store,$extractor,$workRoot);
     $result=$service->extractPdf($fileId);
