@@ -184,6 +184,12 @@ npmPackageMetadataTests($pdo);
 require __DIR__ . '/npm_tarball_candidate_test.php';
 npmTarballCandidateTests($pdo);
 
+require __DIR__ . '/npm_tarball_validator_test.php';
+npmTarballValidatorTests();
+
+require __DIR__ . '/safe_http_stream_fetcher_test.php';
+safeHttpStreamFetcherTests();
+
 require __DIR__ . '/cdn_artifact_review_test.php';
 cdnArtifactReviewTests($pdo, $app);
 
