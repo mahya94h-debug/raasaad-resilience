@@ -229,6 +229,9 @@ googleFontsIngestionQueueTests($pdo);
 require __DIR__ . '/google_fonts_css_delivery_test.php';
 googleFontsCssDeliveryTests($pdo);
 
+require __DIR__ . '/google_fonts_availability_test.php';
+googleFontsAvailabilityTests($pdo);
+
 require __DIR__ . '/cdn_artifact_ingestion_test.php';
 cdnArtifactIngestionTests($pdo);
 
