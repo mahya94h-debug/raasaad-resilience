@@ -49,7 +49,8 @@ final class NpmPackageMetadataConnector
         }
 
         $tags = $data['dist-tags'] ?? [];
-        if (!is_array($tags) || (isset($tags['latest']) && !is_string($tags['latest']))) {
+        if (!is_array($tags) || (isset($tags['latest']) && (!is_string($tags['latest']) ||
+            !array_key_exists($tags['latest'], $data['versions'])))) {
             throw new RuntimeException('npm package metadata has invalid distribution tags.');
         }
         foreach ($data['versions'] as $version => $manifest) {
@@ -67,7 +68,9 @@ final class NpmPackageMetadataConnector
                 !preg_match('/^(sha256|sha384|sha512)-[A-Za-z0-9+\/=]+(?:\?[^\s]+)?$/D', $dist['integrity']))) {
                 throw new RuntimeException('npm package metadata contains an invalid integrity value.');
             }
-            if (isset($manifest['license']) && (!is_string($manifest['license']) || strlen($manifest['license']) > 120)) {
+            if (isset($manifest['license']) && ((!is_string($manifest['license']) && !is_array($manifest['license'])) ||
+                (is_string($manifest['license']) && strlen($manifest['license']) > 120) ||
+                (is_array($manifest['license']) && count($manifest['license']) > 10))) {
                 throw new RuntimeException('npm package metadata contains an invalid license field.');
             }
             foreach (['dependencies','optionalDependencies','peerDependencies'] as $field) {
@@ -104,7 +107,7 @@ final class NpmPackageMetadataConnector
             (!isset($parts['port']) || $parts['port'] === 443) &&
             !isset($parts['user']) && !isset($parts['pass']) && !isset($parts['fragment']) &&
             isset($parts['path']) && str_starts_with((string) $parts['path'], '/') &&
-            !str_contains((string) $parts['path'], '..');
+            App::validRelativePath(str_ireplace('%2f', '/', (string) $parts['path']));
     }
 
     private function validPackageName(string $name): bool
