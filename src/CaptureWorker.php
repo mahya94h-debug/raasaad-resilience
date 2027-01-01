@@ -9,6 +9,7 @@ use Throwable;
 
 final class CaptureWorker
 {
+    private const MAX_ARCHIVE_BYTES = 10485760 + 32768;
     /** @var callable():array */
     private $claim;
 
@@ -95,7 +96,7 @@ final class CaptureWorker
                 $offset += $written;
             }
             rewind($stream);
-            $stored = $this->store->putStream($stream, 10485760);
+            $stored = $this->store->putStream($stream, self::MAX_ARCHIVE_BYTES);
             fclose($stream);
         } catch (Throwable) {
             if (is_resource($stream)) {
