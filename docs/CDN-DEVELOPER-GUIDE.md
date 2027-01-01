@@ -63,3 +63,8 @@ This is code in the repository, not a live service. DNS, TLS, a dedicated CDN vi
 The planned developer portal path is `https://cdn.raasaad.ir/guide/`. The initial read API is `GET /v1/cdn/search?q=<term>&provider=cdnjs&limit=50` and `GET /v1/cdn/status`. Search results contain only artifacts marked `available_verified` with approved redistribution rights. The status endpoint reports measured counts and bytes; it intentionally returns no coverage percentage until a denominator from observed site dependencies is available.
 
 The portal and API are committed to the repository but are not public until the CDN DNS, TLS and virtual host are provisioned and the deployment is explicitly approved.
+
+
+## Portability and rollback
+
+Using RaaSaaD is optional. Keep the original package manifest and lockfile, pin exact versions and retain integrity checks. Do not remove the original provider configuration until the replacement has been tested. The migration and rollback guarantees are defined in [Portability and exit guarantees](PORTABILITY-AND-EXIT.md). The npm-compatible registry endpoint and portable export bundle are not yet implemented; do not configure production package managers against RaaSaaD until the documented endpoint is available.
