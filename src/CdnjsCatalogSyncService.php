@@ -55,7 +55,7 @@ final class CdnjsCatalogSyncService
         if (is_string($cursor) && $cursor !== '') {
             try {
                 $decoded = json_decode($cursor, true, 8, JSON_THROW_ON_ERROR);
-            } catch (\\JsonException) {
+            } catch (\JsonException) {
                 throw new RuntimeException('cdnjs catalog checkpoint is corrupt; operator recovery is required.');
             }
             if (!is_array($decoded) || !isset($decoded['last_name']) || !is_string($decoded['last_name']) ||
