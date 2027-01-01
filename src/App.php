@@ -10,12 +10,14 @@ use Throwable;
 final class App
 {
     private PDO $db;
+    private SiteClaimService $siteClaims;
 
-    public function __construct(PDO $db)
+    public function __construct(PDO $db, ?callable $txtResolver = null)
     {
         $this->db = $db;
         $this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $this->db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        $this->siteClaims = new SiteClaimService($db, $txtResolver);
     }
 
     public static function connect(): self
@@ -38,6 +40,32 @@ final class App
             throw new \RuntimeException('Database schema is unavailable.');
         }
         $this->db->exec($sql);
+        $this->db->exec('CREATE TABLE IF NOT EXISTS resilience_schema_migrations (version VARCHAR(120) PRIMARY KEY, applied_at VARCHAR(40) NOT NULL)');
+        $directory = dirname(__DIR__) . '/database/migrations';
+        $migrations = glob($directory . '/*.sql') ?: [];
+        sort($migrations, SORT_STRING);
+        foreach ($migrations as $file) {
+            $version = basename($file, '.sql');
+            $check = $this->db->prepare('SELECT version FROM resilience_schema_migrations WHERE version = :version');
+            $check->execute(['version' => $version]);
+            if ($check->fetch()) {
+                continue;
+            }
+            $migration = file_get_contents($file);
+            if ($migration === false) {
+                throw new \\RuntimeException('Migration file cannot be read.');
+            }
+            $this->db->beginTransaction();
+            try {
+                $this->db->exec($migration);
+                $insert = $this->db->prepare('INSERT INTO resilience_schema_migrations (version, applied_at) VALUES (:version, :applied)');
+                $insert->execute(['version' => $version, 'applied' => gmdate('c')]);
+                $this->db->commit();
+            } catch (\\Throwable $e) {
+                if ($this->db->inTransaction()) { $this->db->rollBack(); }
+                throw $e;
+            }
+        }
     }
 
     /** @return array{status:int,body:array<string,mixed>} */
@@ -58,6 +86,15 @@ final class App
                 return $this->response(401, ['error' => 'unauthorized']);
             }
 
+            if ($method === 'POST' && preg_match('#^/v1/tenants/([A-Za-z0-9_-]{1,64})/site-claims$#D', $path, $match)) {
+                return $this->siteClaims->create($match[1], $rawBody);
+            }
+            if ($method === 'POST' && preg_match('#^/v1/tenants/([A-Za-z0-9_-]{1,64})/site-claims/([0-9a-f-]{36})/verify$#iD', $path, $match)) {
+                return $this->siteClaims->verify($match[1], $match[2]);
+            }
+            if ($method === 'GET' && preg_match('#^/v1/tenants/([A-Za-z0-9_-]{1,64})/site-claims/([0-9a-f-]{36})$#iD', $path, $match)) {
+                return $this->siteClaims->get($match[1], $match[2]);
+            }
             if ($method === 'POST' && $path === '/v1/sources') {
                 return $this->registerSource($rawBody);
             }
@@ -68,11 +105,11 @@ final class App
             if ($method === 'POST' && $path === '/v1/captures') {
                 return $this->createCapture($rawBody);
             }
-            if ($method === 'GET' && preg_match('#^/v1/captures/([0-9a-f-]{36})$#i', $path, $match)) {
-                $stmt = $this->db->prepare('SELECT id, source_id AS sourceId, status, path, created_at AS createdAt, completed_at AS completedAt, sha256 FROM resilience_captures WHERE id = :id');
-                $stmt->execute(['id' => $match[1]]);
-                $capture = $stmt->fetch();
-                return $capture ? $this->response(200, $capture) : $this->response(404, ['error' => 'not_found']);
+            if ($method === 'GET' && preg_match('#^/v1/tenants/([A-Za-z0-9_-]{1,64})/captures/([0-9a-f-]{36})$#iD', $path, $match)) {
+                return $this->getCapture($match[2], $match[1]);
+            }
+            if ($method === 'GET' && preg_match('#^/v1/captures/([0-9a-f-]{36})$#iD', $path, $match)) {
+                return $this->getCapture($match[1], null);
             }
             return $this->response(404, ['error' => 'not_found']);
         } catch (Throwable $e) {
@@ -89,6 +126,22 @@ final class App
             return false;
         }
         return hash_equals(hash('sha256', $expected), hash('sha256', $m[1]));
+    }
+
+    private function getCapture(string $captureId, ?string $tenantId): array
+    {
+        $sql = 'SELECT c.id, c.source_id AS "sourceId", c.status, c.path, c.created_at AS "createdAt", c.completed_at AS "completedAt", c.sha256 FROM resilience_captures c INNER JOIN resilience_sources s ON s.id = c.source_id WHERE c.id = :id';
+        $params = ['id' => $captureId];
+        if ($tenantId === null) {
+            $sql .= ' AND s.tenant_id IS NULL';
+        } else {
+            $sql .= ' AND s.tenant_id = :tenant';
+            $params['tenant'] = $tenantId;
+        }
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $capture = $stmt->fetch();
+        return $capture ? $this->response(200, $capture) : $this->response(404, ['error' => 'not_found']);
     }
 
     private function registerSource(string $rawBody): array
@@ -127,17 +180,19 @@ final class App
     private function createCapture(string $rawBody): array
     {
         $data = $this->jsonObject($rawBody);
-        if (!$data || array_diff(array_keys($data), ['sourceId', 'path', 'idempotencyKey'])) {
+        if (!$data || array_diff(array_keys($data), ['sourceId', 'path', 'idempotencyKey', 'tenantId'])) {
             return $this->response(422, ['error' => 'invalid_capture']);
         }
         $sourceId = (string) ($data['sourceId'] ?? '');
         $path = (string) ($data['path'] ?? '');
         $key = (string) ($data['idempotencyKey'] ?? '');
+        $tenantId = isset($data['tenantId']) ? (string) $data['tenantId'] : null;
         if (!preg_match('/^[0-9a-f-]{36}$/iD', $sourceId) || !self::validRelativePath($path) ||
-            !preg_match('/^[A-Za-z0-9._:-]{16,128}$/D', $key)) {
+            !preg_match('/^[A-Za-z0-9._:-]{16,128}$/D', $key) ||
+            ($tenantId !== null && !preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $tenantId))) {
             return $this->response(422, ['error' => 'invalid_capture']);
         }
-        $source = $this->db->prepare('SELECT id, status FROM resilience_sources WHERE id = :id');
+        $source = $this->db->prepare('SELECT id, status, tenant_id FROM resilience_sources WHERE id = :id');
         $source->execute(['id' => $sourceId]);
         $sourceRow = $source->fetch();
         if (!$sourceRow) {
@@ -145,6 +200,10 @@ final class App
         }
         if ($sourceRow['status'] !== 'active') {
             return $this->response(422, ['error' => 'source_not_approved']);
+        }
+        if (($sourceRow['tenant_id'] !== null && $sourceRow['tenant_id'] !== $tenantId) ||
+            ($sourceRow['tenant_id'] === null && $tenantId !== null)) {
+            return $this->response(404, ['error' => 'source_not_found']);
         }
         $existing = $this->db->prepare('SELECT id, source_id, path FROM resilience_captures WHERE idempotency_key = :key');
         $existing->execute(['key' => $key]);
