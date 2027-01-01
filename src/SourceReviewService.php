@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Raasaad\\Resilience;
+namespace Raasaad\Resilience;
 
 use PDO;
 
@@ -39,7 +39,7 @@ final class SourceReviewService
         }
         try {
             $data = json_decode($rawBody, true, 8, JSON_THROW_ON_ERROR);
-        } catch (\\JsonException) {
+        } catch (\JsonException) {
             $data = null;
         }
         if (!is_array($data) || array_is_list($data) ||
@@ -97,7 +97,7 @@ final class SourceReviewService
                 'sourceId'=>$sourceId,'status'=>$to,'eventId'=>$eventId,
                 'operatorId'=>$operatorId,'reviewedAt'=>$now,
             ]];
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             if ($this->db->inTransaction()) { $this->db->rollBack(); }
             throw $e;
         }
