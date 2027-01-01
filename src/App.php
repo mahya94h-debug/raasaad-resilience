@@ -1,0 +1,206 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Raasaad\Resilience;
+
+use PDO;
+use Throwable;
+
+final class App
+{
+    private PDO $db;
+
+    public function __construct(PDO $db)
+    {
+        $this->db = $db;
+        $this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $this->db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    }
+
+    public static function connect(): self
+    {
+        $dsn = getenv('RESILIENCE_DB_DSN') ?: 'sqlite:' . dirname(__DIR__) . '/var/resilience.sqlite';
+        $user = getenv('RESILIENCE_DB_USER') ?: null;
+        $pass = getenv('RESILIENCE_DB_PASSWORD') ?: null;
+        $pdo = new PDO($dsn, $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        return new self($pdo);
+    }
+
+    public function migrate(): void
+    {
+        $sql = file_get_contents(dirname(__DIR__) . '/database/schema.sql');
+        if ($sql === false) {
+            throw new \RuntimeException('Database schema is unavailable.');
+        }
+        $this->db->exec($sql);
+    }
+
+    /** @return array{status:int,body:array<string,mixed>} */
+    public function handle(string $method, string $path, array $headers, string $rawBody): array
+    {
+        try {
+            if ($method === 'GET' && $path === '/health/live') {
+                return $this->response(200, ['status' => 'ok']);
+            }
+            if ($method === 'GET' && $path === '/health/ready') {
+                $this->db->query('SELECT 1');
+                return $this->response(200, ['status' => 'ok']);
+            }
+            if (strlen($rawBody) > 16384) {
+                return $this->response(413, ['error' => 'payload_too_large']);
+            }
+            if (!$this->authorized($headers)) {
+                return $this->response(401, ['error' => 'unauthorized']);
+            }
+
+            if ($method === 'POST' && $path === '/v1/sources') {
+                return $this->registerSource($rawBody);
+            }
+            if ($method === 'GET' && $path === '/v1/sources') {
+                $stmt = $this->db->query('SELECT id, host, status, rights_basis, policy_version, created_at FROM resilience_sources ORDER BY created_at DESC LIMIT 100');
+                return $this->response(200, ['data' => $stmt->fetchAll()]);
+            }
+            if ($method === 'POST' && $path === '/v1/captures') {
+                return $this->createCapture($rawBody);
+            }
+            if ($method === 'GET' && preg_match('#^/v1/captures/([0-9a-f-]{36})$#i', $path, $match)) {
+                $stmt = $this->db->prepare('SELECT id, source_id AS sourceId, status, path, created_at AS createdAt, completed_at AS completedAt, sha256 FROM resilience_captures WHERE id = :id');
+                $stmt->execute(['id' => $match[1]]);
+                $capture = $stmt->fetch();
+                return $capture ? $this->response(200, $capture) : $this->response(404, ['error' => 'not_found']);
+            }
+            return $this->response(404, ['error' => 'not_found']);
+        } catch (Throwable $e) {
+            error_log('Resilience control-plane error: ' . $e->getMessage());
+            return $this->response(500, ['error' => 'internal_error']);
+        }
+    }
+
+    private function authorized(array $headers): bool
+    {
+        $expected = getenv('RESILIENCE_SERVICE_TOKEN') ?: '';
+        $authorization = $headers['authorization'] ?? $headers['Authorization'] ?? '';
+        if (strlen($expected) < 32 || !preg_match('/^Bearer ([A-Za-z0-9._~+\/-]{32,512})$/D', $authorization, $m)) {
+            return false;
+        }
+        return hash_equals(hash('sha256', $expected), hash('sha256', $m[1]));
+    }
+
+    private function registerSource(string $rawBody): array
+    {
+        $data = $this->jsonObject($rawBody);
+        if (!$data || array_diff(array_keys($data), ['host', 'policyVersion', 'rightsBasis', 'robotsRequired', 'maxRequestsPerMinute', 'retentionDays'])) {
+            return $this->response(422, ['error' => 'invalid_source']);
+        }
+        $host = strtolower(trim((string) ($data['host'] ?? '')));
+        $policy = trim((string) ($data['policyVersion'] ?? ''));
+        $rights = (string) ($data['rightsBasis'] ?? '');
+        if (!self::validHost($host) || $policy === '' || strlen($policy) > 64 ||
+            !in_array($rights, ['public_access_policy', 'open_license', 'explicit_authorization'], true)) {
+            return $this->response(422, ['error' => 'invalid_source']);
+        }
+        $rate = filter_var($data['maxRequestsPerMinute'] ?? 5, FILTER_VALIDATE_INT);
+        $retention = filter_var($data['retentionDays'] ?? 365, FILTER_VALIDATE_INT);
+        if ($rate === false || $rate < 1 || $rate > 30 || $retention === false || $retention < 1 || $retention > 3650) {
+            return $this->response(422, ['error' => 'invalid_limits']);
+        }
+        $id = self::uuid();
+        $created = gmdate('c');
+        try {
+            $stmt = $this->db->prepare('INSERT INTO resilience_sources (id, host, status, rights_basis, policy_version, robots_required, max_requests_per_minute, retention_days, created_at) VALUES (:id,:host,:status,:rights,:policy,:robots,:rate,:retention,:created)');
+            $stmt->execute(['id'=>$id,'host'=>$host,'status'=>'pending_review','rights'=>$rights,'policy'=>$policy,'robots'=>!array_key_exists('robotsRequired',$data) || $data['robotsRequired'] ? 1 : 0,'rate'=>$rate,'retention'=>$retention,'created'=>$created]);
+        } catch (\PDOException $e) {
+            if ((string) $e->getCode() === '23000' || str_contains(strtolower($e->getMessage()), 'unique')) {
+                return $this->response(409, ['error' => 'source_exists']);
+            }
+            throw $e;
+        }
+        return $this->response(201, ['id'=>$id,'host'=>$host,'status'=>'pending_review','createdAt'=>$created]);
+    }
+
+    private function createCapture(string $rawBody): array
+    {
+        $data = $this->jsonObject($rawBody);
+        if (!$data || array_diff(array_keys($data), ['sourceId', 'path', 'idempotencyKey'])) {
+            return $this->response(422, ['error' => 'invalid_capture']);
+        }
+        $sourceId = (string) ($data['sourceId'] ?? '');
+        $path = (string) ($data['path'] ?? '');
+        $key = (string) ($data['idempotencyKey'] ?? '');
+        if (!preg_match('/^[0-9a-f-]{36}$/iD', $sourceId) || !self::validRelativePath($path) ||
+            !preg_match('/^[A-Za-z0-9._:-]{16,128}$/D', $key)) {
+            return $this->response(422, ['error' => 'invalid_capture']);
+        }
+        $source = $this->db->prepare('SELECT id, status FROM resilience_sources WHERE id = :id');
+        $source->execute(['id' => $sourceId]);
+        $sourceRow = $source->fetch();
+        if (!$sourceRow) {
+            return $this->response(404, ['error' => 'source_not_found']);
+        }
+        if ($sourceRow['status'] !== 'active') {
+            return $this->response(422, ['error' => 'source_not_approved']);
+        }
+        $existing = $this->db->prepare('SELECT id, path FROM resilience_captures WHERE idempotency_key = :key');
+        $existing->execute(['key' => $key]);
+        $prior = $existing->fetch();
+        if ($prior) {
+            if ($prior['path'] !== $path) {
+                return $this->response(409, ['error' => 'idempotency_conflict']);
+            }
+            return $this->response(202, ['id'=>$prior['id'],'status'=>'queued']);
+        }
+        $id = self::uuid();
+        $created = gmdate('c');
+        $insert = $this->db->prepare('INSERT INTO resilience_captures (id, source_id, path, idempotency_key, status, created_at) VALUES (:id,:source,:path,:key,:status,:created)');
+        $insert->execute(['id'=>$id,'source'=>$sourceId,'path'=>$path,'key'=>$key,'status'=>'queued','created'=>$created]);
+        return $this->response(202, ['id'=>$id,'status'=>'queued']);
+    }
+
+    private function jsonObject(string $raw): ?array
+    {
+        try {
+            $data = json_decode($raw, true, 16, JSON_THROW_ON_ERROR);
+            return is_array($data) && !array_is_list($data) ? $data : null;
+        } catch (\JsonException) {
+            return null;
+        }
+    }
+
+    public static function validHost(string $host): bool
+    {
+        if ($host === '' || strlen($host) > 253 || filter_var($host, FILTER_VALIDATE_IP)) {
+            return false;
+        }
+        return (bool) preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/D', $host);
+    }
+
+    public static function validRelativePath(string $path): bool
+    {
+        if ($path === '' || strlen($path) > 2048 || $path[0] !== '/' || str_starts_with($path, '//') ||
+            str_contains($path, '\\') || preg_match('/[\x00-\x1F\x7F]/', $path)) {
+            return false;
+        }
+        $decoded = rawurldecode($path);
+        foreach (explode('/', parse_url($decoded, PHP_URL_PATH) ?: '') as $segment) {
+            if ($segment === '..' || $segment === '.') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static function uuid(): string
+    {
+        $bytes = random_bytes(16);
+        $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+        $hex = bin2hex($bytes);
+        return substr($hex,0,8).'-'.substr($hex,8,4).'-'.substr($hex,12,4).'-'.substr($hex,16,4).'-'.substr($hex,20);
+    }
+
+    private function response(int $status, array $body): array
+    {
+        return ['status'=>$status,'body'=>$body];
+    }
+}
