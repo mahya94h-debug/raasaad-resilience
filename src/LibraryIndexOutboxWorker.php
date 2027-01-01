@@ -15,16 +15,18 @@ use Throwable;
 final class LibraryIndexOutboxWorker
 {
     private PDO $db;
+    private ContentAddressedFilesystemStore $store;
     private $indexBatch;
     private int $leaseSeconds;
     private int $maxAttempts;
 
-    public function __construct(PDO $db, callable $indexBatch, int $leaseSeconds = 120, int $maxAttempts = 8)
+    public function __construct(PDO $db, ContentAddressedFilesystemStore $store, callable $indexBatch, int $leaseSeconds = 120, int $maxAttempts = 8)
     {
         if ($leaseSeconds < 15 || $leaseSeconds > 3600 || $maxAttempts < 1 || $maxAttempts > 20) {
             throw new RuntimeException('Invalid library index worker lease or retry configuration.');
         }
         $this->db = $db;
+        $this->store = $store;
         $this->indexBatch = $indexBatch;
         $this->leaseSeconds = $leaseSeconds;
         $this->maxAttempts = $maxAttempts;
@@ -45,7 +47,7 @@ final class LibraryIndexOutboxWorker
             try {
                 $row = $this->loadDocument($claim['document_id']);
                 if (!$row || $row['item_status'] !== 'approved' || $row['scan_status'] !== 'clean' ||
-                    $row['media_type'] !== 'application/epub+zip') {
+                    $row['media_type'] !== 'application/epub+zip' || !$this->store->verify((string)$row['sha256'])) {
                     $this->finish($claim, 'failed', 'Rights approval or clean EPUB scan gate no longer holds.', true);
                     $counts['failed']++;
                     continue;
@@ -99,8 +101,7 @@ final class LibraryIndexOutboxWorker
         foreach ($eligible as $document) {
             $result = $results[$document['id']] ?? null;
             if (is_array($result) && ($result['success'] ?? false) === true) {
-                if ($this->finish($claimByDocument[$document['id']], 'done', null, false)) {
-                    $this->markDocumentIndexed($document['id'], $document['content_sha256']);
+                if ($this->finish($claimByDocument[$document['id']], 'done', null, false, $document['content_sha256'])) {
                     $counts['indexed']++;
                 } else {
                     // Lease was reclaimed while the remote write was in flight.
@@ -177,7 +178,7 @@ final class LibraryIndexOutboxWorker
         $stmt = $this->db->prepare(
             "SELECT d.id,d.file_id,d.extractor_version,d.source_path,d.ordinal,d.text_content,
                     d.script_hint,d.content_sha256,d.index_status,
-                    f.scan_status,f.media_type,i.status AS item_status
+                    f.scan_status,f.media_type,f.sha256,i.status AS item_status
              FROM resilience_library_text_documents d
              INNER JOIN resilience_library_files f ON f.id=d.file_id
              INNER JOIN resilience_library_items i ON i.id=f.item_id
@@ -188,7 +189,7 @@ final class LibraryIndexOutboxWorker
     }
 
     /** Complete only while this worker still owns an unexpired lease. */
-    private function finish(array $claim, string $status, ?string $error, bool $terminal): bool
+    private function finish(array $claim, string $status, ?string $error, bool $terminal, ?string $indexedDigest = null): bool
     {
         $now = gmdate('c');
         $this->db->beginTransaction();
@@ -207,7 +208,10 @@ final class LibraryIndexOutboxWorker
                 $this->db->commit();
                 return false;
             }
-            if ($terminal) {
+            if ($indexedDigest !== null) {
+                $doc = $this->db->prepare("UPDATE resilience_library_text_documents SET index_status='indexed',updated_at=:updated WHERE id=:id AND content_sha256=:digest");
+                $doc->execute(['updated'=>$now,'id'=>$claim['document_id'],'digest'=>$indexedDigest]);
+            } elseif ($terminal) {
                 $doc = $this->db->prepare("UPDATE resilience_library_text_documents SET index_status='failed',updated_at=:updated WHERE id=:id");
                 $doc->execute(['updated'=>$now,'id'=>$claim['document_id']]);
             }
@@ -255,12 +259,5 @@ final class LibraryIndexOutboxWorker
         }
     }
 
-    private function markDocumentIndexed(string $documentId, string $digest): void
-    {
-        $stmt = $this->db->prepare(
-            "UPDATE resilience_library_text_documents SET index_status='indexed',updated_at=:updated
-             WHERE id=:id AND content_sha256=:digest"
-        );
-        $stmt->execute(['updated'=>gmdate('c'),'id'=>$documentId,'digest'=>$digest]);
-    }
+
 }
