@@ -30,8 +30,18 @@ final class CaptureLeaseService
         $expires = gmdate('Y-m-d\TH:i:s\Z', time() + $leaseSeconds);
         $this->db->beginTransaction();
         try {
+            $terminalize = $this->db->prepare(
+                "UPDATE resilience_captures
+                 SET status = 'failed', completed_at = :now,
+                     lease_token_hash = NULL, lease_expires_at = NULL,
+                     last_error_code = 'lease_expired_max_attempts'
+                 WHERE status = 'fetching' AND lease_expires_at <= :now
+                   AND attempt_count >= :max_attempts"
+            );
+            $terminalize->execute(['now'=>$now,'max_attempts'=>self::MAX_ATTEMPTS]);
+
             $candidate = $this->db->prepare(
-                "SELECT c.id, c.source_id, c.path, c.attempt_count, s.host
+                "SELECT c.id, c.source_id, c.path, c.attempt_count, s.host, s.tenant_id
                  FROM resilience_captures c
                  INNER JOIN resilience_sources s ON s.id = c.source_id
                  WHERE s.status = 'active'
@@ -70,7 +80,7 @@ final class CaptureLeaseService
             $this->db->commit();
             return $this->response(200, [
                 'id'=>$job['id'], 'sourceId'=>$job['source_id'], 'host'=>$job['host'],
-                'path'=>$job['path'], 'attempt'=>(int)$job['attempt_count'] + 1,
+                'path'=>$job['path'], 'tenantId'=>$job['tenant_id'], 'attempt'=>(int)$job['attempt_count'] + 1,
                 'leaseToken'=>$leaseToken, 'leaseExpiresAt'=>$expires,
             ]);
         } catch (\Throwable $e) {
