@@ -124,6 +124,27 @@ final class WarcResponseVerifier
         ];
     }
 
+
+    public function extractPayload(string $record): string
+    {
+        $this->verify($record);
+        $separator = strpos($record, "\r\n\r\n");
+        if ($separator === false) {
+            throw new RuntimeException('WARC header separator is missing.');
+        }
+        $header = substr($record, 0, $separator);
+        if (!preg_match('/(?:^|\r\n)Content-Length: (\d+)(?:\r\n|$)/i', $header, $match)) {
+            throw new RuntimeException('WARC block length is missing.');
+        }
+        $blockOffset = $separator + 4;
+        $block = substr($record, $blockOffset, (int)$match[1]);
+        $httpSeparator = strpos($block, "\r\n\r\n");
+        if ($httpSeparator === false) {
+            throw new RuntimeException('Embedded HTTP header separator is missing.');
+        }
+        return substr($block, $httpSeparator + 4);
+    }
+
     private static function base32(string $bytes): string
     {
         $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
