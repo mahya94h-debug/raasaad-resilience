@@ -46,3 +46,12 @@ Start with local development and isolated staging. Production topology must use 
 The current repository implements the internal source/capture control plane, one-shot public capture worker, robots policy ingestion/refresh, pinned HTTPS fetcher, private content-addressed WARC response storage, integrity audit, WARC verifier, CDXJ index rebuild and private single-object restore drill. Hardened systemd templates are prepared but not installed.
 
 The following logical services remain target architecture rather than delivered product capabilities: open-library ingestion, owner-authorized website backup agents, malware scanning/quarantine, tenant-aware archive serving, retention/takedown workflow, full website/database recovery, independent replication and public RaaSaaD user-facing integration. No production topology or RPO/RTO has been approved.
+
+
+## CDN & package mirror (new product track)
+
+The platform will add a distinct **CDN & Package Mirror** subsystem. Its objective is to deliver approved, immutable web dependencies from domestic storage during international connectivity failures. It is not an unrestricted proxy and is separate from the digital-document library. The subsystem consists of provider catalog connectors, exact-version resolver, rights/policy gate, resumable ingestion queue, quarantine and validation, immutable SHA-256 object storage, metadata catalog, local-only artifact delivery, developer portal and coverage/health telemetry.
+
+The detailed target, route model, outage behavior and delivery contract are specified in [CDN mirror architecture](CDN-MIRROR-ARCHITECTURE.md). Provider discovery and redistribution rules are in [provider matrix](CDN-PROVIDER-MATRIX.md); the proposed developer migration contract is in [developer guide](CDN-DEVELOPER-GUIDE.md). Security release gates are in [CDN threat model](CDN-THREAT-MODEL.md).
+
+The proposed public hostname is `cdn.raasaad.ir`, not yet provisioned or verified. Public delivery must remain disabled until artifacts are locally stored and verified, rights are recorded, immutable URL-to-manifest binding and security headers are tested, and outage-mode integration tests pass. No production deployment is authorized by this architecture change.
