@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+use Raasaad\\Resilience\\CdnProviderRegistry;
+
+function cdnProviderRegistryTests(PDO $pdo): void
+{
+    $registry = new CdnProviderRegistry();
+    $providers = $registry->all();
+    check(count($providers) >= 6, 'initial CDN provider registry must include the core provider set');
+    check($registry->get('cdnjs')['discovery'] === 'official_catalog_api', 'cdnjs must use its official catalog API');
+    check($registry->get('npm')['hosts'] === ['registry.npmjs.org'], 'npm registry host must be exact and allowlisted');
+    check($registry->allowsSourceUri('cdnjs', 'https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js'), 'known cdnjs asset host must be allowed');
+    check($registry->allowsSourceUri('npm', 'https://registry.npmjs.org/jquery/-/jquery-3.7.1.tgz'), 'official npm tarball host must be allowed');
+    check(!$registry->allowsSourceUri('cdnjs', 'https://evil.example/asset.js'), 'unregistered hosts must be rejected');
+    check(!$registry->allowsSourceUri('cdnjs', 'http://cdnjs.cloudflare.com/asset.js'), 'plain HTTP source URLs must be rejected');
+    check(!$registry->allowsSourceUri('cdnjs', 'https://user@cdnjs.cloudflare.com/asset.js'), 'userinfo in source URLs must be rejected');
+    check(!$registry->allowsSourceUri('cdnjs', 'https://cdnjs.cloudflare.com:8443/asset.js'), 'nonstandard ports must be rejected');
+    check(!$registry->allowsSourceUri('cdnjs', 'https://cdnjs.cloudflare.com/asset.js?redirect=https://evil.example'), 'query strings must be rejected in canonical source URLs');
+    check(!$registry->allowsSourceUri('unknown', 'https://cdnjs.cloudflare.com/asset.js'), 'unknown providers must fail closed');
+    $unknownRejected = false;
+    try {
+        $registry->get('unlisted-provider');
+    } catch (InvalidArgumentException) {
+        $unknownRejected = true;
+    }
+    check($unknownRejected, 'unknown provider lookup must throw');
+
+    foreach (['resilience_cdn_providers','resilience_cdn_artifacts','resilience_cdn_provider_sync_state','resilience_cdn_ingestion_jobs','resilience_cdn_audit_events'] as $table) {
+        $pdo->query('SELECT 1 FROM ' . $table . ' LIMIT 1');
+    }
+}
