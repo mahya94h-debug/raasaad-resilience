@@ -26,7 +26,7 @@ final class NpmTarballIngestionService
         private SafeHttpStreamFetcher $fetcher,
         private NpmTarballValidator $validator,
         private ContentAddressedFilesystemStore $store,
-        private string $quarantineRoot,
+        string $quarantineRoot,
         callable $scanner,
         private int $maxBytes = self::MAX_COMPRESSED_BYTES
     ) {
@@ -48,8 +48,6 @@ final class NpmTarballIngestionService
             throw new RuntimeException('npm quarantine directory is unsafe or not writable.');
         }
     }
-
-    private $scanner;
 
     /** @return array{id:string,state:string,sha256:string,bytes:int,entries:int,expanded_bytes:int,created:bool} */
     public function ingest(string $artifactId): array
