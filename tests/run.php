@@ -193,6 +193,9 @@ npmTarballCandidateTests($pdo);
 require __DIR__ . '/jsdelivr_metadata_sync_test.php';
 jsDelivrMetadataSyncTests($pdo);
 
+require __DIR__ . '/jsdelivr_catalog_sync_test.php';
+jsdelivrCatalogSyncTests($pdo);
+
 require __DIR__ . '/npm_tarball_validator_test.php';
 npmTarballValidatorTests();
 
