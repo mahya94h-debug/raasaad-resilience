@@ -55,7 +55,7 @@ A mirror cannot automatically replace external URLs already embedded in other we
 
 The cdnjs URL route is implemented in the control plane for the dedicated host `cdn.raasaad.ir`: `/cdnjs/<library>/<exact-version>/<file>`. It only serves entries in `available_verified` with approved redistribution rights and a matching content-addressed object key. Responses include ETag, bounded cache lifetime, CORS, cross-origin resource policy and `nosniff`. The body is handed to Nginx through an internal-only `X-Accel-Redirect`; the object directory must never be directly web-accessible.
 
-This is code in the repository, not a live service. DNS, TLS, a dedicated CDN virtual host, the Nginx internal-location include, object-store path alignment, load/range tests and production approval are still required. The npm URL example remains a proposed route until its connector and distribution mapping are implemented.
+This is code in the repository, not a live service. DNS, TLS, a dedicated CDN virtual host, the Nginx internal-location include, object-store path alignment, load/range tests and production approval are still required. The npm-compatible read-only registry surface is now implemented in code at `https://cdn.raasaad.ir/npm/`: abbreviated packuments and exact tarballs are served only for locally stored, rights-approved, verified versions. Configure npm with `registry=https://cdn.raasaad.ir/npm/`; existing lockfiles still require a deliberate, reviewed `resolved` URL migration. See [npm local registry guide](NPM-LOCAL-REGISTRY.md).
 
 
 ## Live portal and catalog API
@@ -67,4 +67,4 @@ The portal and API are committed to the repository but are not public until the 
 
 ## Portability and rollback
 
-Using RaaSaaD is optional. Keep the original package manifest and lockfile, pin exact versions and retain integrity checks. Do not remove the original provider configuration until the replacement has been tested. The migration and rollback guarantees are defined in [Portability and exit guarantees](PORTABILITY-AND-EXIT.md). The npm-compatible registry endpoint and portable export bundle are not yet implemented; do not configure production package managers against RaaSaaD until the documented endpoint is available.
+Using RaaSaaD is optional. Keep the original package manifest and lockfile, pin exact versions and retain integrity checks. Do not remove the original provider configuration until the replacement has been tested. The migration and rollback guarantees are defined in [Portability and exit guarantees](PORTABILITY-AND-EXIT.md). The npm-compatible registry read endpoint is implemented in the repository but is not live until DNS, TLS, Nginx routing, object storage, dependency completeness and outage tests are completed. Do not configure production package managers against it before those release gates pass. Portable export and independent mirror synchronization remain pending.
