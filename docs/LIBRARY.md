@@ -64,6 +64,14 @@ A bounded XHTML-to-plain-text extractor now operates directly on validated EPUB 
 
 This produces plain text only; it is not EPUB rendering, a full sanitizer, OCR, language detection, persistent text storage, or a search index. Only files that have passed rights review, quarantine validation and malware scanning should reach this extractor in a production worker.
 
+## Durable extracted text and search outbox
+
+A versioned EPUB text-persistence service now accepts only file records whose catalog item remains operator-approved, whose media type is EPUB, whose malware scan status is clean, and whose content-addressed object passes SHA-256 verification. It stages a private verified copy, runs the bounded XHTML extractor, and atomically persists per-member plain-text documents with source path, ordinal, extractor version, character count, script hint and content digest.
+
+The service also writes a transactional indexing outbox event keyed by document and payload digest. Repeated extraction is idempotent: unchanged text does not create duplicate documents or indexing events, while changed text produces a new payload event. Script hints distinguish Arabic-script, Latin-script, mixed and other text; they are not represented as language identification. No public text endpoint or search index writer is enabled by this milestone.
+
+PDF text extraction remains a separate task: it requires a sandboxed parser worker with CPU, memory, wall-clock and output ceilings before PDF-derived text can enter the same persistence pipeline. The outbox is deliberately decoupled from OpenSearch so indexing can be retried and reconciled without losing the canonical extracted text.
+
 ## Remaining library work
 
 1. Implement bounded, provider-specific Open Library and Crossref connector adapters with retry/backoff, rate limits and provenance preservation.
