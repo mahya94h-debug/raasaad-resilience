@@ -2,7 +2,7 @@
 
 ## Current state
 
-An internal PHP control-plane prototype exists with operator-gated source registration, capture leases, a pinned HTTPS fetcher, a one-shot capture worker, WARC response records, strict WARC verification, private content-addressed storage, a read-only integrity audit and a bounded-memory rebuildable CDXJ index. It also includes a bounded robots policy refresh command. No worker or scheduler is installed in production; there is no customer portal, safe archive-serving path, retention/deletion workflow, restore service or production deployment. The prototype must remain private.
+An internal PHP control-plane prototype exists with operator-gated source registration, capture leases, a pinned HTTPS fetcher, a one-shot capture worker, WARC response records, strict WARC verification, private content-addressed storage, a read-only integrity audit, a bounded-memory rebuildable CDXJ index and a private single-object restore drill. It also includes a bounded robots policy refresh command. No worker or scheduler is installed in production; there is no customer portal, safe archive-serving path, retention/deletion workflow, restore service or production deployment. The prototype must remain private.
 
 ## Local verification
 
@@ -61,3 +61,8 @@ Do not enable these units on the existing RaaSaaD search/crawler host without a 
 Run `php bin/rebuild-cdxj.php --chunk-size=5000` with `RESILIENCE_OBJECT_STORE_ROOT` and `RESILIENCE_CDXJ_INDEX_PATH` set. The command verifies the object SHA-256, WARC record framing, HTTP body length, WARC block digest and payload digest before adding an entry. It uses bounded sorted chunks and a k-way merge, then atomically publishes the index. Any invalid or unexpected object aborts the rebuild and preserves the previous index. See [CDXJ format and operations](CDXJ.md).
 
 The index is private metadata, not a public serving endpoint. It must remain outside the object store and all document roots. The indexer runs without network access and has write access only to the index directory.
+
+
+## Private WARC restore drill
+
+Use `php bin/restore-warc.php <object-sha256>` with `RESILIENCE_OBJECT_STORE_ROOT` and `RESILIENCE_RESTORE_STAGING_ROOT` configured. The command verifies the stored WARC record and atomically writes a private `payload.bin` plus `manifest.json` bundle to a random staging directory. The supplied systemd template mounts objects read-only, restricts the restorer to the staging directory and has no network access. This extracts a response payload; it is not a full website restore, HTTP replay or permission to serve the recovered bytes. See [RESTORE.md](RESTORE.md).
