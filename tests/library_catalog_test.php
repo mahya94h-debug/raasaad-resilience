@@ -48,6 +48,11 @@ function libraryCatalogTests(PDO $pdo, App $app, array $auth): void
     $rejectedIsbn = $app->handle('POST','/v1/library/catalog-items',$auth,json_encode($badIsbn,JSON_THROW_ON_ERROR));
     check($rejectedIsbn['status'] === 422, 'ISBN checksum must be validated');
 
+    $missingRightsUrl = $record;
+    $missingRightsUrl['rightsUrl'] = null;
+    $rejectedRightsUrl = $app->handle('POST','/v1/library/catalog-items',$auth,json_encode($missingRightsUrl,JSON_THROW_ON_ERROR));
+    check($rejectedRightsUrl['status'] === 422, 'open-license records require item-level rights evidence URL');
+
     $badUrl = $record;
     $badUrl['sourceUrl'] = 'http://openlibrary.org/books/OL12345W';
     $rejectedUrl = $app->handle('POST','/v1/library/catalog-items',$auth,json_encode($badUrl,JSON_THROW_ON_ERROR));
