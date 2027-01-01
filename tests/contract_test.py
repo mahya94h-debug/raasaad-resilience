@@ -100,7 +100,8 @@ class ArchiveContractTests(unittest.TestCase):
     def test_library_metadata_ingestion_is_authenticated_and_metadata_only(self):
         operation = SPEC['paths']['/v1/library/catalog-items']['post']
         self.assertIn('serviceBearer', operation['security'][0])
-        schema = operation['requestBody']['content']['application/json']['schema']
+        schema_ref = operation['requestBody']['content']['application/json']['schema']['$ref']
+        schema = SPEC['components']['schemas'][schema_ref.rsplit('/', 1)[-1]]
         self.assertFalse(schema['additionalProperties'])
         self.assertIn('rightsBasis', schema['required'])
         self.assertIn('rightsEvidence', schema['required'])
