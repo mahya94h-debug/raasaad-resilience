@@ -137,6 +137,30 @@ final class CdnArtifactReviewService
                 ],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES),
                 'created'=>$now,
             ]);
+            if ($action === 'approve' && $artifact['provider_id'] === 'cdnjs') {
+                $jobId = sprintf(
+                    '%s-%s-%s-%s-%s',
+                    bin2hex(random_bytes(4)),
+                    bin2hex(random_bytes(2)),
+                    '4' . substr(bin2hex(random_bytes(2)),1),
+                    'a' . substr(bin2hex(random_bytes(2)),1),
+                    bin2hex(random_bytes(6))
+                );
+                $idempotencyKey = 'cdnjs:' . $artifactId . ':' . substr(hash(
+                    'sha256',
+                    $policyRevision . "\\n" . $license . "\\n" . $evidence . "\\n" . $attribution . "\\n" . $now
+                ),0,40);
+                $enqueue = $this->db->prepare(
+                    "INSERT INTO resilience_cdn_ingestion_jobs
+                     (id,artifact_id,idempotency_key,status,attempts,available_at,created_at,updated_at)
+                     VALUES (:id,:artifact,:key,'pending',0,:available,:created,:updated)
+                     ON CONFLICT(idempotency_key) DO NOTHING"
+                );
+                $enqueue->execute([
+                    'id'=>$jobId,'artifact'=>$artifactId,'key'=>$idempotencyKey,
+                    'available'=>$now,'created'=>$now,'updated'=>$now,
+                ]);
+            }
             $this->db->commit();
             return $this->response(200,['id'=>$artifactId,'state'=>$to,'redistributionStatus'=>$rightsTo,'operatorId'=>$operatorId]);
         } catch (Throwable $e) {

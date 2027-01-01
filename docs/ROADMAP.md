@@ -87,7 +87,8 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [ ] Add jsDelivr API as a discovery/compatibility adapter.
 - [x] Implement operator-only rights review queue with fail-closed license evidence, attribution, deny and revocation decisions.
 - [ ] Implement provider-specific license evidence, attribution and takedown policy records.
-- [ ] Implement bounded, resumable ingestion jobs with quotas, leases, rate limits and retry/backoff.
+- [x] Implement approval-triggered, leased and retryable cdnjs ingestion jobs with stale-lease protection, bounded attempts and rights-revocation cancellation.
+- [ ] Extend ingestion queues to npm/other providers with per-provider rate and storage quotas, dead-letter operations and cache-purge propagation.
 - [x] Implement rights-gated cdnjs artifact ingestion with private quarantine, ClamAV fail-closed scanning, SRI verification and SHA-256 content-addressed storage.
 - [x] Add bounded streaming npm tarball fetch and gzip/tar structural validation primitives (no extraction, no automatic downloads).
 - [x] Add operator-gated npm tarball ingestion with strong SRI verification, package-manifest identity binding, fail-closed ClamAV scanning and private SHA-256 object storage; public npm registry delivery remains pending.

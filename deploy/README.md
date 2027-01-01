@@ -160,3 +160,8 @@ systemctl start 'raasaad-resilience-npm-ingest@APPROVED_ARTIFACT_UUID.service'
 ```
 
 The worker streams at most 100 MiB, checks all stored strong SRI digests, validates the tar without extracting or executing package code, binds `package/package.json` to the exact package/version, and requires ClamAV to report clean. Scanner outage is a retryable hard failure; infected or structurally invalid content is quarantined. No public npm endpoint or upstream fallback is enabled by this stage. No production service should be installed or started without separate explicit deployment approval.
+
+
+### Operator-approved cdnjs ingestion queue
+
+This queue only receives cdnjs artifacts after an operator approves an allowlisted license, evidence URI and attribution. Apply migration 016 through the reviewed process to the same persistent control-plane database; do not use a release-local SQLite fallback. Install `deploy/env/cdn-queue.env.example` as `/etc/raasaad-resilience/cdn-queue.env`, root-owned mode 0640, and set the shared database and private storage paths. Ensure the worker identity has write access only to the object/quarantine roots and access to the ClamAV socket (`SupplementaryGroups=clamav` in the provided unit). Install `raasaad-resilience-cdn-queue.service` and `.timer`, run `systemd-analyze verify`, then validate one approved test artifact in staging before enabling the timer. The timer is not installed or enabled by CI. It processes at most two files per minute, with 10 MiB per-file bounds and five attempts with backoff. Disabling the cdnjs provider pauses claims; rights revocation cancels pending jobs and prevents final publication. npm tarballs are not processed by this generic queue.

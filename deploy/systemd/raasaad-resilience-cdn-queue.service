@@ -1,0 +1,31 @@
+[Unit]
+Description=RaaSaaD operator-approved cdnjs artifact ingestion queue
+After=network-online.target clamav-daemon.service
+Wants=network-online.target
+Requires=clamav-daemon.service
+
+[Service]
+Type=oneshot
+User=raasaad-resilience-worker
+Group=raasaad-resilience-worker
+SupplementaryGroups=clamav
+WorkingDirectory=/opt/raasaad-resilience/current
+EnvironmentFile=/etc/raasaad-resilience/cdn-queue.env
+ExecStart=/usr/bin/php /opt/raasaad-resilience/current/bin/ingest-cdn-queue-once.php --limit=2
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/lib/raasaad-resilience/objects /var/lib/raasaad-resilience/cdn-quarantine
+ReadOnlyPaths=/opt/raasaad-resilience/current
+TimeoutStartSec=180
+KillMode=control-group
