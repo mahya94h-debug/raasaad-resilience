@@ -19,7 +19,7 @@ function epubTextExtractorTests(): void
     $zip->setCompressionName('mimetype',ZipArchive::CM_STORE);
     $zip->addFromString('META-INF/container.xml','<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OPS/package.opf"/></rootfiles></container>');
     $zip->addFromString('OPS/package.opf','<package><metadata/><manifest/><spine/></package>');
-    $zip->addFromString('OPS/chapter.xhtml','<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>فصل اول</h1><p>Hello <strong>library</strong>.</p><script>doNotIndex()</script><style>.secret{}</style></body></html>');
+    $zip->addFromString('OPS/chapter.xhtml','<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>فصل اول</h1><p>Hello <strong>library</strong>.</p><p>'.str_repeat('longtext ',150).'</p><script>doNotIndex()</script><style>.secret{}</style></body></html>');
     $zip->close();
 
     $extractor = new EpubTextExtractor(new EpubArchiveValidator());
@@ -30,7 +30,7 @@ function epubTextExtractorTests(): void
         str_contains($text,'doNotIndex') || str_contains($text,'.secret')) {
         throw new RuntimeException('EPUB XHTML must yield bounded plain text without active element content.');
     }
-    $limited = new EpubTextExtractor(new EpubArchiveValidator(),10,2097152,5);
+    $limited = new EpubTextExtractor(new EpubArchiveValidator(),10,2097152,1024);
     try { $limited->extract($file); throw new RuntimeException('EPUB extracted-text character ceiling must be enforced.'); }
     catch (RuntimeException $e) { if ($e->getMessage() === 'EPUB extracted-text character ceiling must be enforced.') { throw $e; } }
 }
