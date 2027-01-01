@@ -41,6 +41,8 @@ function cdnProviderRegistryTests(PDO $pdo): void
     }
     check($invalidPublishRejected, 'verified artifacts must require digest, object binding, byte size, verification time and rights evidence');
 
+    $pdo->exec("UPDATE resilience_cdn_providers SET enabled = 0 WHERE provider_id = 'cdnjs'");
+
     foreach (['resilience_cdn_providers','resilience_cdn_artifacts','resilience_cdn_provider_sync_state','resilience_cdn_ingestion_jobs','resilience_cdn_audit_events'] as $table) {
         $pdo->query('SELECT 1 FROM ' . $table . ' LIMIT 1');
     }
