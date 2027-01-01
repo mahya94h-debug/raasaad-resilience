@@ -77,6 +77,7 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [x] Define the product boundary, immutable URL model, provider-adapter contract, coverage metrics and outage-mode requirements.
 - [x] Define initial provider inventory and fail-closed rights/redistribution policy.
 - [x] Define developer migration guide and security threat model.
+- [x] Add disabled-by-default provider registry, strict HTTPS source-host allowlists and normalized catalog/ingestion schema.
 - [ ] Implement provider connector interfaces and normalized package/artifact coordinate schema.
 - [ ] Implement cdnjs official catalog synchronization with checkpoints and deterministic fixtures.
 - [ ] Implement npm registry metadata/version discovery and exact tarball resolution; add jsDelivr API as discovery/compatibility adapter.
