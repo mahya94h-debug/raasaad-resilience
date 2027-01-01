@@ -41,6 +41,9 @@ function cdnArtifactReviewTests(PDO $pdo, App $app): void
     $audit = $pdo->prepare("SELECT COUNT(*) FROM resilience_cdn_audit_events WHERE artifact_id=:id AND action='approve'");
     $audit->execute(['id'=>$artifact['id']]);
     check((int) $audit->fetchColumn() === 1, 'rights decision must create an audit event');
+    $ingestionJob = $pdo->prepare("SELECT COUNT(*) FROM resilience_cdn_ingestion_jobs WHERE artifact_id=:id AND status='pending'");
+    $ingestionJob->execute(['id'=>$artifact['id']]);
+    check((int) $ingestionJob->fetchColumn() === 1, 'approving a cdnjs artifact must atomically enqueue one bounded ingestion job');
 
     $second = $queue['body']['data'][1];
     $denied = $app->handle('POST','/v1/operator/cdn/artifacts/'.$second['id'].'/decision',$operator,json_encode([
