@@ -110,6 +110,10 @@ final class SourceReviewService
             !preg_match('/^Bearer ([A-Za-z0-9._~+\\/-]{32,512})$/D', $authorization, $match)) {
             return false;
         }
+        $serviceToken = getenv('RESILIENCE_SERVICE_TOKEN') ?: '';
+        if ($serviceToken !== '' && hash_equals(hash('sha256', $expected), hash('sha256', $serviceToken))) {
+            return false;
+        }
         return hash_equals(hash('sha256', $expected), hash('sha256', $match[1]));
     }
 }
