@@ -91,7 +91,7 @@ final class CdnjsCatalogSyncService
                     $params = [
                         'id'=>self::uuid(),'provider'=>'cdnjs','namespace'=>'','package'=>$library,
                         'version'=>$version,'path'=>$file['path'],'immutable'=>$version,'source'=>$sourceUri,
-                        'license'=>$license,'sri256'=>$sri256,'sri384'=>$sri384,'sri512'=>$sri512,
+                        'license'=>$license,'redistribution'=>'pending','state'=>'discovered','sri256'=>$sri256,'sri384'=>$sri384,'sri512'=>$sri512,
                         'seen'=>$now,'created'=>$now,'updated'=>$now,
                     ];
                     $insert->execute($params);
@@ -103,6 +103,7 @@ final class CdnjsCatalogSyncService
                     $seen++;
                 }
                 $audit->execute([
+                    'provider'=>'cdnjs','action'=>'catalog_version_synced','actor'=>'provider-sync:cdnjs',
                     'reason'=>'Read-only official cdnjs catalog metadata synchronized; rights remain pending review.',
                     'policy'=>(string) $providerRow['policy_revision'],
                     'metadata'=>json_encode([
