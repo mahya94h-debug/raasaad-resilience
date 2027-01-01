@@ -44,10 +44,11 @@ final class CdnArtifactDeliveryService
             return $this->json(404,['error'=>'not_found']);
         }
         $stmt=$this->db->prepare(
-            "SELECT id,provider_id,sha256,object_key,byte_size,media_type,verified_at
-             FROM resilience_cdn_artifacts
-             WHERE provider_id=:provider AND package_name=:library AND version=:version AND path=:path
-               AND state='available_verified' AND redistribution_status='approved'
+            "SELECT a.id,a.provider_id,a.sha256,a.object_key,a.byte_size,a.media_type,a.verified_at
+             FROM resilience_cdn_artifacts a
+             JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id AND p.enabled=1
+             WHERE a.provider_id=:provider AND a.package_name=:library AND a.version=:version AND a.path=:path
+               AND a.state='available_verified' AND a.redistribution_status='approved'
              LIMIT 1"
         );
         $stmt->execute(['provider'=>$providerId,'library'=>$library,'version'=>$version,'path'=>$file]);
