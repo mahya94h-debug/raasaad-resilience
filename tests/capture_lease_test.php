@@ -36,6 +36,7 @@ function captureLeaseTests(PDO $pdo, App $app, array $serviceAuth): void
     check($noDuplicate['status'] === 204, 'a leased job must not be handed to another worker');
 
     $pdo->prepare("UPDATE resilience_captures SET lease_expires_at = '2000-01-01T00:00:00Z' WHERE id = ?")->execute([$captureId]);
+    $pdo->prepare("UPDATE resilience_sources SET next_request_at = '2000-01-01T00:00:00Z' WHERE id = ?")->execute([$source['id']]);
     $reclaimed = $app->handle('POST','/v1/worker/captures/claim',$workerAuth,'{}');
     check($reclaimed['status'] === 200 && $reclaimed['body']['id'] === $captureId, 'expired lease must be reclaimable');
     check($reclaimed['body']['attempt'] === 2, 'reclaim must increment attempt counter');
@@ -61,6 +62,7 @@ function captureLeaseTests(PDO $pdo, App $app, array $serviceAuth): void
     $retryCreated = $app->handle('POST','/v1/captures',$serviceAuth,$retryPayload);
     $retryId = $retryCreated['body']['id'];
     for ($attempt=1; $attempt<=5; $attempt++) {
+        $pdo->prepare("UPDATE resilience_sources SET next_request_at = '2000-01-01T00:00:00Z' WHERE id = ?")->execute([$source['id']]);
         $job = $app->handle('POST','/v1/worker/captures/claim',$workerAuth,'{}');
         check($job['status'] === 200 && $job['body']['id'] === $retryId, 'failed job should be eligible for bounded retry');
         $failed = $app->handle('POST','/v1/worker/captures/'.$retryId.'/fail',$workerAuth,json_encode([
@@ -76,9 +78,11 @@ function captureLeaseTests(PDO $pdo, App $app, array $serviceAuth): void
     $crashCreated = $app->handle('POST','/v1/captures',$serviceAuth,$crashPayload);
     $crashId = $crashCreated['body']['id'];
     for ($attempt=1; $attempt<=5; $attempt++) {
+        $pdo->prepare("UPDATE resilience_sources SET next_request_at = '2000-01-01T00:00:00Z' WHERE id = ?")->execute([$source['id']]);
         $crashedLease = $app->handle('POST','/v1/worker/captures/claim',$workerAuth,'{}');
         check($crashedLease['status'] === 200 && $crashedLease['body']['id'] === $crashId, 'crashed lease should be reclaimed until attempt ceiling');
         $pdo->prepare("UPDATE resilience_captures SET lease_expires_at = '2000-01-01T00:00:00Z' WHERE id = ?")->execute([$crashId]);
+        $pdo->prepare("UPDATE resilience_sources SET next_request_at = '2000-01-01T00:00:00Z' WHERE id = ?")->execute([$source['id']]);
     }
     $afterExhaustion = $app->handle('POST','/v1/worker/captures/claim',$workerAuth,'{}');
     check($afterExhaustion['status'] === 204, 'exhausted expired lease must not be reissued');
