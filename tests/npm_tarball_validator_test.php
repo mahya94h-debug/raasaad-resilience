@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Raasaad\\Resilience\\NpmTarballValidator;
+use Raasaad\Resilience\NpmTarballValidator;
 
 function npmTarballValidatorTests(): void
 {
