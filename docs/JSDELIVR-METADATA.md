@@ -21,6 +21,8 @@ The connector validates the returned package identity and exact version/ref, eve
 - GitHub tag names are not inherently immutable. A future GitHub-backed ingestion path must resolve a tag/ref to a commit SHA and pin the source before download.
 - No jsDelivr package is auto-approved, downloaded, or publicly served by this adapter.
 
-## Next integration stage
+## Durable synchronization
 
-Connect the adapter to the durable package-priority queue using package IDs already discovered from npm replication and participating-site lockfiles. Store only bounded metadata, entrypoint and declared-size signals. Schedule actual downloads through the existing operator rights-review and leased ingestion pipeline; never turn metadata discovery into automatic mirroring.
+The adapter is now connected to a durable, leased metadata queue driven by exact npm tarball candidates already discovered from npm replication and packuments. It stores file manifests, hashes, sizes and entrypoint hints without changing rights status. See [the sync worker operations guide](JSDELIVR-METADATA-SYNC.md).
+
+The next stage is dependency-graph closure and static-file extraction from approved, verified npm tarballs. Any such extraction must preserve path safety and package identity, never execute package code, and remain gated by operator-approved rights.
