@@ -39,9 +39,16 @@ function libraryPdfTextExtractionTests(PDO $pdo): void
         $rows[0]['script_hint']!=='arabic' || $rows[1]['script_hint']!=='latin'){
         throw new RuntimeException('PDF extraction must retain page provenance and script hints.');
     }
+    $pdo->prepare("UPDATE resilience_library_text_documents SET index_status='indexed' WHERE file_id=:id")->execute(['id'=>$fileId]);
+    $pdo->prepare("UPDATE resilience_library_index_outbox SET status='done' WHERE document_id IN (SELECT id FROM resilience_library_text_documents WHERE file_id=:id)")->execute(['id'=>$fileId]);
     $again=$service->extractPdf($fileId);
-    if($again['documents']!==2 || $again['outbox_events']!==0){
-        throw new RuntimeException('Repeated identical PDF extraction must be idempotent.');
+    $indexStates=$pdo->prepare("SELECT COUNT(*) FROM resilience_library_text_documents WHERE file_id=:id AND index_status='indexed'");
+    $indexStates->execute(['id'=>$fileId]);
+    $eventStates=$pdo->prepare("SELECT COUNT(*) FROM resilience_library_index_outbox WHERE document_id IN (SELECT id FROM resilience_library_text_documents WHERE file_id=:id) AND status='done'");
+    $eventStates->execute(['id'=>$fileId]);
+    if($again['documents']!==2 || $again['outbox_events']!==0 ||
+        (int)$indexStates->fetchColumn()!==2 || (int)$eventStates->fetchColumn()!==2){
+        throw new RuntimeException('Repeated identical PDF extraction must preserve already indexed state and remain idempotent.');
     }
 
     $unapprovedCalled=false;
