@@ -23,6 +23,7 @@ No third-party PHP packages are required. The runtime uses PHP's PDO extension a
 - `GET /health/ready` — database readiness, no credentials.
 - `POST /v1/sources` — authenticated global source registration; new sources always start as `pending_review`.
 - `POST /v1/tenants/{tenantId}/site-claims` — create a DNS TXT ownership challenge (maximum 10 pending claims per tenant).
+- `GET /v1/tenants/{tenantId}/site-claims` — list up to 50 claims owned by that tenant.
 - `GET /v1/tenants/{tenantId}/site-claims/{claimId}` — read a claim within its tenant boundary.
 - `POST /v1/tenants/{tenantId}/site-claims/{claimId}/verify` — verify the exact TXT token and create a tenant-owned source in `pending_review`.
 - `GET /v1/sources` — authenticated source inventory.
