@@ -11,8 +11,8 @@ The mirror is intended to keep approved, version-pinned front-end dependencies a
 The following are illustrative route shapes, not a claim that the files are currently served:
 
 ```html
-<!-- npm package: exact version and file -->
-<script src="https://cdn.raasaad.ir/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<!-- npm registry: configure this URL in .npmrc -->
+registry=https://cdn.raasaad.ir/npm/
 
 <!-- cdnjs library: exact version and file -->
 <link rel="stylesheet"
