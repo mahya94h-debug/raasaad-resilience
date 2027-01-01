@@ -53,6 +53,17 @@ function libraryIndexOutboxTests(PDO $pdo): void
     $state->execute(['id'=>$retry['event_id']]);$terminalState=$state->fetch(PDO::FETCH_ASSOC);
     if($second['failed']!==1 || $terminalState['status']!=='failed'){throw new RuntimeException('Retry ceiling must move permanently failing events to failed.');}
 
+    $race=$makeEvent('Lease race must be safe.');
+    $raceWorker=new LibraryIndexOutboxWorker($pdo,$store,static function(array $documents) use ($pdo,$race): array {
+        $pdo->prepare("UPDATE resilience_library_index_outbox SET lease_token='replacement-worker-token',lease_until='2099-01-01T00:00:00+00:00' WHERE id=:id")->execute(['id'=>$race['event_id']]);
+        $result=[];foreach($documents as $document){$result[$document['id']]=['success'=>true];}return $result;
+    },30,3);
+    $raced=$raceWorker->runOnce('test-indexer-race',10);
+    $raceState=$pdo->prepare('SELECT status,lease_token FROM resilience_library_index_outbox WHERE id=:id');$raceState->execute(['id'=>$race['event_id']]);$raceRow=$raceState->fetch(PDO::FETCH_ASSOC);
+    if($raced['retried']!==1 || $raceRow['status']!=='processing' || $raceRow['lease_token']!=='replacement-worker-token'){
+        throw new RuntimeException('A stale worker must not acknowledge an event after its lease was replaced.');
+    }
+
     $rights=$makeEvent('Rights gate must block me.');
     $pdo->prepare("UPDATE resilience_library_items SET status='rejected' WHERE id=:id")->execute(['id'=>$item]);
     $called=false;
