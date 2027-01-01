@@ -72,7 +72,7 @@ final class GoogleFontsCssDeliveryService
             $version=$match[1];
             $filename=$match[2];
             $artifactQuery=$this->db->prepare(
-                "SELECT id,sha256,object_key,byte_size,media_type
+                "SELECT id,source_uri,sha256,object_key,byte_size,media_type
                  FROM resilience_cdn_artifacts
                  WHERE provider_id='google-fonts' AND package_name=:family AND version=:version AND path=:path
                    AND state='available_verified' AND redistribution_status='approved'
@@ -83,7 +83,8 @@ final class GoogleFontsCssDeliveryService
             if(!$artifact) return $this->response(503,'font_assets_not_fully_available',['Cache-Control'=>'no-store','Retry-After'=>'60']);
             $digest=(string)$artifact['sha256'];
             $bytes=(int)$artifact['byte_size'];
-            if(!preg_match('/^[a-f0-9]{64}$/D',$digest) || !hash_equals($digest,(string)$artifact['object_key']) ||
+            if(!hash_equals((string)$face['source_uri'],(string)$artifact['source_uri']) ||
+                !preg_match('/^[a-f0-9]{64}$/D',$digest) || !hash_equals($digest,(string)$artifact['object_key']) ||
                 $bytes<4 || $artifact['media_type']!=='font/woff2' || !$this->store->isPresent($digest,$bytes)) {
                 $this->quarantineMissingObject($artifact);
                 return $this->response(503,'font_assets_not_fully_available',['Cache-Control'=>'no-store','Retry-After'=>'60']);
