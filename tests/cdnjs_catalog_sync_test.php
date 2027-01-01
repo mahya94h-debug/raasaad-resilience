@@ -22,6 +22,12 @@ function cdnjsCatalogSyncTests(PDO $pdo): void
         if (str_starts_with($path, '/libraries/jquery?')) {
             return ['name'=>'jquery','version'=>'3.7.1','versions'=>['3.7.1','3.7.0'],'license'=>'MIT'];
         }
+        if (str_starts_with($path, '/libraries/legacy-library?')) {
+            return ['name'=>'legacy-library','version'=>'9.0.0','versions'=>['9.0.0','1.0.0'],'license'=>'MIT'];
+        }
+        if (str_starts_with($path, '/libraries/legacy-library/1.0.0?')) {
+            return ['name'=>'legacy-library','version'=>'1.0.0','files'=>['legacy.js'],'sri'=>[],'license'=>'MIT'];
+        }
         if (str_starts_with($path, '/libraries/jquery/3.7.1?')) {
             return ['name'=>'jquery','version'=>'3.7.1','files'=>['jquery.min.js','dist/jquery.js'],'sri'=>['jquery.min.js'=>'sha512-'.str_repeat('A',32)],'license'=>'MIT'];
         }
@@ -71,6 +77,17 @@ function cdnjsCatalogSyncTests(PDO $pdo): void
     }
     check($boundRejected, 'sync version batch must have a hard upper bound');
 
+    $legacy=$service->syncLibrary('legacy-library',1,'1.0.0');
+    check($legacy['versions_processed']===1 && $legacy['artifacts_created']===1,
+        'operators must be able to discover a pinned legacy version outside the latest-version window.');
+    $legacyState=$pdo->query("SELECT redistribution_status,state FROM resilience_cdn_artifacts WHERE package_name='legacy-library' AND version='1.0.0' AND path='legacy.js'")->fetch(PDO::FETCH_ASSOC);
+    check($legacyState===['redistribution_status'=>'pending','state'=>'discovered'],
+        'exact legacy-version discovery must still leave rights pending and files private.');
+    $unknownLegacyRejected=false;
+    try {$service->syncLibrary('legacy-library',1,'0.9.0');}
+    catch(RuntimeException) {$unknownLegacyRejected=true;}
+    check($unknownLegacyRejected,'exact-version discovery must reject versions absent from the official catalog.');
+
     $firstBatch = $service->syncCatalogBatch(1);
     check($firstBatch['status'] === 'ok' && $firstBatch['processed'] === 1, 'catalog worker should process a bounded first batch');
     check($firstBatch['remaining'] === 1 && !$firstBatch['completed'] && $firstBatch['last_library'] === 'jquery', 'catalog worker should expose its resumable position');
@@ -82,8 +99,8 @@ function cdnjsCatalogSyncTests(PDO $pdo): void
     $clearedCursor = $pdo->query("SELECT cursor FROM resilience_cdn_provider_sync_state WHERE provider_id = 'cdnjs'")->fetchColumn();
     check($clearedCursor === null, 'completed catalog sweep should clear its cursor for the next full reconciliation');
     $catalogCount = (int) $pdo->query("SELECT COUNT(*) FROM resilience_cdn_artifacts WHERE provider_id = 'cdnjs'")->fetchColumn();
-    check($catalogCount === 4, 'catalog sweep should add the second library without duplicating existing artifacts');
+    check($catalogCount === 5, 'catalog sweep should add the second library and preserve the explicitly requested legacy version without duplicating artifacts');
 
     // Keep this shared in-memory integration database isolated for the following rights-review tests.
-    $pdo->exec("DELETE FROM resilience_cdn_artifacts WHERE provider_id = 'cdnjs' AND package_name = 'jquery-ui'");
+    $pdo->exec("DELETE FROM resilience_cdn_artifacts WHERE provider_id = 'cdnjs' AND package_name IN ('jquery-ui','legacy-library')");
 }

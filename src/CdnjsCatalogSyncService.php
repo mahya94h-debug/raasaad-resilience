@@ -112,13 +112,18 @@ final class CdnjsCatalogSyncService
         ];
     }
 
+    private function validExactVersion(string $version): bool
+    {
+        return strlen($version)<=160 && (bool)preg_match('/^[0-9][A-Za-z0-9.+_-]*$/D',$version);
+    }
+
     private function validCheckpointName(string $name): bool
     {
         return strlen($name) <= 200 && (bool) preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/D', $name);
     }
 
     /** @return array{library:string,versions_processed:int,artifacts_created:int,artifacts_seen:int} */
-    public function syncLibrary(string $library, int $maxVersions = 3): array
+    public function syncLibrary(string $library, int $maxVersions = 3, ?string $exactVersion = null): array
     {
         if ($maxVersions < 1 || $maxVersions > self::MAX_VERSIONS_PER_RUN) {
             throw new RuntimeException('CDN sync version batch is outside the permitted bounds.');
@@ -131,7 +136,14 @@ final class CdnjsCatalogSyncService
         }
 
         $libraryData = $this->connector->getLibrary($library);
-        $versions = array_slice($libraryData['versions'], 0, $maxVersions);
+        if ($exactVersion !== null) {
+            if (!$this->validExactVersion($exactVersion) || !in_array($exactVersion,$libraryData['versions'],true)) {
+                throw new RuntimeException('Requested exact cdnjs version is not present in the official library catalog.');
+            }
+            $versions = [$exactVersion];
+        } else {
+            $versions = array_slice($libraryData['versions'], 0, $maxVersions);
+        }
         $created = 0;
         $seen = 0;
         $processed = 0;
