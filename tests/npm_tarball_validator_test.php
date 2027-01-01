@@ -47,6 +47,39 @@ function npmTarballValidatorTests(): void
     if($result['status']!=='tar_validated' || $result['entries']!==3){
         throw new RuntimeException('valid npm package tarball must pass structural validation');
     }
+    $extractRoot=$root.'/extract-quarantine';
+    mkdir($extractRoot,0700,true);
+    $extracted=[];$temporaryPaths=[];
+    $extractResult=$validator->extractFiles($valid,$extractRoot,
+        static function(string $relative,string $temporary,int $bytes) use (&$extracted,&$temporaryPaths):void {
+            $temporaryPaths[]=$temporary;
+            $contents=file_get_contents($temporary);
+            if(!is_string($contents) || strlen($contents)!==$bytes) {
+                throw new RuntimeException('npm extraction callback received an incomplete temporary file.');
+            }
+            $extracted[$relative]=$contents;
+        },'widget','1.0.0');
+    if($extractResult['files']!==2 || !isset($extracted['package.json'],$extracted['index.js']) ||
+        $extracted['package.json']!=='{"name":"widget","version":"1.0.0"}' ||
+        $extracted['index.js']!=='module.exports = true;' ||
+        array_filter($temporaryPaths,static fn(string $p):bool=>file_exists($p))!==[]) {
+        throw new RuntimeException('npm safe extraction must stream exact package-relative files and remove temporary files.');
+    }
+    $failedTemporary=null;
+    try {
+        $validator->extractFiles($valid,$extractRoot,
+            static function(string $relative,string $temporary,int $bytes) use (&$failedTemporary):void {
+                $failedTemporary=$temporary;
+                throw new RuntimeException('simulated downstream storage failure');
+            },'widget','1.0.0');
+        throw new RuntimeException('npm extraction callback failure must propagate.');
+    } catch(RuntimeException $e) {
+        if($e->getMessage()==='npm extraction callback failure must propagate.') throw $e;
+        if($e->getMessage()!=='simulated downstream storage failure') throw $e;
+    }
+    if(!is_string($failedTemporary) || file_exists($failedTemporary)) {
+        throw new RuntimeException('npm extraction must remove its temporary file when the callback fails.');
+    }
     $traversal=$make('traversal.tgz',[['package/../../outside.js','x']]);
     try{$validator->validate($traversal);throw new RuntimeException('npm tar path traversal must be rejected');}
     catch(RuntimeException $e){if($e->getMessage()==='npm tar path traversal must be rejected'){throw $e;}}
@@ -60,6 +93,13 @@ function npmTarballValidatorTests(): void
     $limited=new NpmTarballValidator(1,1024,1024,200);
     try{$limited->validate($valid);throw new RuntimeException('npm tar entry count ceiling must be enforced');}
     catch(RuntimeException $e){if($e->getMessage()==='npm tar entry count ceiling must be enforced'){throw $e;}}
-    foreach(glob($root.'/*')?:[] as $file){@unlink($file);}
-    @rmdir($root);
+    $remove=static function(string $path) use (&$remove):void {
+        if(is_dir($path) && !is_link($path)) {
+            foreach(new DirectoryIterator($path) as $entry) if(!$entry->isDot()) $remove($entry->getPathname());
+            @rmdir($path);
+        } else {
+            @unlink($path);
+        }
+    };
+    $remove($root);
 }
