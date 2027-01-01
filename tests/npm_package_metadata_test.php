@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Raasaad\\Resilience\\NpmPackageMetadataConnector;
-use Raasaad\\Resilience\\NpmPackageMetadataSyncService;
-use Raasaad\\Resilience\\SafeHttpFetcher;
+use Raasaad\Resilience\NpmPackageMetadataConnector;
+use Raasaad\Resilience\NpmPackageMetadataSyncService;
+use Raasaad\Resilience\SafeHttpFetcher;
 
 function npmPackageMetadataTests(PDO $pdo): void
 {
