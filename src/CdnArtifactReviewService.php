@@ -137,7 +137,7 @@ final class CdnArtifactReviewService
                 ],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES),
                 'created'=>$now,
             ]);
-            if ($action === 'approve' && $artifact['provider_id'] === 'cdnjs') {
+            if ($action === 'approve' && in_array($artifact['provider_id'],['cdnjs','google-fonts'],true)) {
                 $jobId = sprintf(
                     '%s-%s-%s-%s-%s',
                     bin2hex(random_bytes(4)),
@@ -146,7 +146,7 @@ final class CdnArtifactReviewService
                     'a' . substr(bin2hex(random_bytes(2)),1),
                     bin2hex(random_bytes(6))
                 );
-                $idempotencyKey = 'cdnjs:' . $artifactId . ':' . substr(hash(
+                $idempotencyKey = $artifact['provider_id'] . ':' . $artifactId . ':' . substr(hash(
                     'sha256',
                     $policyRevision . "\\n" . $license . "\\n" . $evidence . "\\n" . $attribution . "\\n" . $now
                 ),0,40);
