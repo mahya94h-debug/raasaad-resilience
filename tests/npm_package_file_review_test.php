@@ -69,8 +69,15 @@ function npmPackageFileReviewTests(PDO $pdo): void
             'created'=>$now,'updated'=>$now,
         ]);
     }
-    $pdo->prepare("UPDATE resilience_npm_package_files SET sha256=:sha,object_key=:object WHERE id=:id")
-        ->execute(['sha'=>str_repeat('b',64),'object'=>str_repeat('b',64),'id'=>$fileIds[3]]);
+    $missingBytes='object-intentionally-not-stored';
+    $missingSha=hash('sha256',$missingBytes);
+    $pdo->prepare("UPDATE resilience_npm_package_files
+        SET sha256=:sha,object_key=:object,sri_sha256=:sri256,sri_sha384=:sri384,sri_sha512=:sri512 WHERE id=:id")
+        ->execute([
+            'sha'=>$missingSha,'object'=>$missingSha,'sri256'=>'sha256-'.base64_encode(hash('sha256',$missingBytes,true)),
+            'sri384'=>'sha384-'.base64_encode(hash('sha384',$missingBytes,true)),
+            'sri512'=>'sha512-'.base64_encode(hash('sha512',$missingBytes,true)),'id'=>$fileIds[3],
+        ]);
     $unauthorized=$service->reviewQueue([],[]);
     if($unauthorized['status']!==401) throw new RuntimeException('npm file rights review queue must require operator credentials.');
     $queue=$service->reviewQueue($headers,['limit'=>20]);
