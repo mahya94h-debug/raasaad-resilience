@@ -43,7 +43,8 @@ The checklist below reflects the code currently in `main`. A merged implementati
 - [x] Persist bounded EPUB extracted text with provenance, content hashes, script hints and transactional search-index outbox.
 - [x] Sandboxed PDF text extraction with CPU, memory, wall-clock, page, output and persistence ceilings.
 - [x] Sandboxed OCR fallback for image-only PDFs with bounded rasterization, fixed language packs, per-page and total resource budgets.
-- [ ] Language identification, OpenSearch reconciliation and rights-aware public search.
+- [x] Durable OpenSearch reconciliation with bounded multi-get, resumable cursor, global lease and rights/scan purge repair.
+- [ ] Language identification and rights-aware public search.
 - [ ] Language detection, provenance/license display and takedown workflow.
 - [x] Transactional text-index outbox with leased worker, retry ceiling, stale-lease protection and strict-TLS OpenSearch bulk writer.
 - [x] Separate rights-revocation index purge queue with leases, retry handling and re-approval reindex reconciliation.
