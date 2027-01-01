@@ -1,6 +1,6 @@
 # cdnjs and jsDelivr approved-artifact ingestion queue
 
-The queue is deliberately separate from catalog discovery and rights review. A library can be discovered without being downloaded, and an artifact cannot enter this queue until an operator approves redistribution with an allowlisted license, HTTPS evidence URI and attribution text.
+The queue is deliberately separate from catalog discovery and rights review. A library or package file can be discovered without being downloaded, and an artifact cannot enter this queue until an operator approves redistribution with an allowlisted license, HTTPS evidence URI and attribution text.
 
 ## State flow
 
