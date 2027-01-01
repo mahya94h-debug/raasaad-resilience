@@ -101,7 +101,7 @@ final class LibraryPdfTextPersistenceService
                          character_count=excluded.character_count,script_hint=excluded.script_hint,
                          content_sha256=excluded.content_sha256,index_status='pending',updated_at=excluded.updated_at"
                     );
-                    $upsert->execute(['id'=>$id,'file'=>$fileId,'version'=>self::EXTRACTOR_VERSION,'path'=>$document['path'],
+                    $upsert->execute(['id'=>$id,'file'=>$fileId,'version'=>$version,'path'=>$document['path'],
                         'ordinal'=>$ordinal,'text'=>$text,'characters'=>(int)$document['characters'],'script'=>$script,
                         'digest'=>$digest,'created'=>$now,'updated'=>$now]);
                     $event=$this->db->prepare(
