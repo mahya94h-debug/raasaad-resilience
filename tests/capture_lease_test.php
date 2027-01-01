@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Raasaad\Resilience\App;
+
 function captureLeaseTests(PDO $pdo, App $app, array $serviceAuth): void
 {
     $workerToken = 'worker-secret-0123456789abcdef0123456789abcdef';
