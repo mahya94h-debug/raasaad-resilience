@@ -56,7 +56,7 @@ function npmTarballIngestionTests(PDO $pdo): void
           'eligible_pending_ingestion',:sri,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"
     );
     $fetchService = static function (string $id, string $package, string $version, string $bytes, string $sri,
-        callable $scanner, ?callable $duringFetch = null) use ($pdo,$root,$objects,$quarantine,$insert): NpmTarballIngestionService {
+        callable $scanner) use ($pdo,$store,$quarantine,$insert): NpmTarballIngestionService {
         $insert->execute([
             'id'=>$id,'package'=>$package,'version'=>$version,
             'source'=>'https://registry.npmjs.org/'.$package.'/-/'.$package.'-'.$version.'.tgz',
@@ -65,14 +65,13 @@ function npmTarballIngestionTests(PDO $pdo): void
         $targetBody = $bytes;
         $fetcher = new SafeHttpStreamFetcher(
             static fn (string $host): array => ['93.184.216.34'],
-            static function (string $host,string $path,string $ip,string $targetPath,int $maxBytes) use ($targetBody,$duringFetch): array {
-                if ($duringFetch !== null) { $duringFetch(); }
+            static function (string $host,string $path,string $ip,string $targetPath,int $maxBytes) use ($targetBody): array {
                 file_put_contents($targetPath, $targetBody);
                 return ['status'=>200,'headers'=>['content-type'=>'application/octet-stream'],'bytes'=>strlen($targetBody)];
             }
         );
         return new NpmTarballIngestionService(
-            $pdo,$fetcher,new NpmTarballValidator(),$GLOBALS['npmTestStore'] ?? new ContentAddressedFilesystemStore($objects),
+            $pdo,$fetcher,new NpmTarballValidator(),$store,
             $quarantine,$scanner,104857600
         );
     };
