@@ -10,6 +10,14 @@ use RuntimeException;
 final class NpmPackageFileAvailabilityService
 {
     private const CDN_HOST='cdn.raasaad.ir';
+    private const LICENSES=[
+        '0BSD','Apache-2.0','BSD-2-Clause','BSD-3-Clause','CC0-1.0','CC-BY-4.0',
+        'CC-BY-SA-4.0','ISC','MIT','MPL-2.0','OFL-1.1','Unlicense',
+    ];
+    private const EVIDENCE_HOSTS=[
+        'opensource.org','spdx.org','github.com','raw.githubusercontent.com',
+        'creativecommons.org','openfontlicense.org','choosealicense.com','www.gnu.org',
+    ];
 
     public function __construct(private PDO $db,private ContentAddressedFilesystemStore $store)
     {
@@ -65,7 +73,10 @@ final class NpmPackageFileAvailabilityService
                 'image/png','image/jpeg','image/gif','image/webp','image/avif','image/bmp','image/x-icon',
                 'font/woff','font/woff2','font/ttf','font/otf','application/wasm','text/plain',
                 'application/xml','application/manifest+json','application/pdf',
-            ],true)||trim((string)$row['scan_engine'])===''||trim((string)$row['scan_version'])==='') {
+            ],true)||!in_array($row['license_id'],self::LICENSES,true)||
+                !$this->validEvidence((string)$row['license_evidence_uri'])||
+                trim((string)$row['attribution_text'])===''||
+                trim((string)$row['scan_engine'])===''||trim((string)$row['scan_version'])==='') {
                 $results[]=$coordinate+['available'=>false,'url'=>null];
                 continue;
             }
@@ -148,6 +159,18 @@ final class NpmPackageFileAvailabilityService
             if(!is_string($row['sri_'.$algorithm]??null)||!hash_equals($expected,(string)$row['sri_'.$algorithm])) return false;
         }
         return true;
+    }
+
+    private function validEvidence(string $uri): bool
+    {
+        if($uri===''||strlen($uri)>2048||trim($uri)!==$uri) return false;
+        $parts=parse_url($uri);
+        if(!is_array($parts)||strtolower((string)($parts['scheme']??''))!=='https'||
+            isset($parts['user'])||isset($parts['pass'])||isset($parts['query'])||
+            isset($parts['fragment'])||isset($parts['port'])) return false;
+        $host=strtolower((string)($parts['host']??''));
+        foreach(self::EVIDENCE_HOSTS as $allowed) if($host===$allowed||str_ends_with($host,'.'.$allowed)) return true;
+        return false;
     }
 
     private function validHost(array $headers): bool
