@@ -38,3 +38,8 @@ A supervisor may restart the one-shot process after it exits. Configure bounded 
 ## Object-store integrity audit
 
 Run `php bin/audit-object-store.php` with `RESILIENCE_OBJECT_STORE_ROOT` set to the private object-store directory. The command performs a read-only scan of digest-sharded objects, verifies each file's SHA-256 against its object name, and reports unexpected entries. Exit code 0 means no corruption or unexpected entries; exit code 2 means the scan completed but found anomalies; exit code 1 means the audit could not run. It never deletes or repairs data. Preserve the report and investigate/quarantine anomalies through a separately reviewed recovery procedure.
+
+
+## Robots policy refresh
+
+Run `php bin/refresh-robots.php --limit=25` under the private control-plane identity with database settings and a dedicated `RESILIENCE_OPERATOR_TOKEN`. Successful 2xx/404/410 results are refreshed after 24 hours; unavailable responses retry after one hour and keep required-robots sources paused for new claims. Schedule the command with an external timer only after setting up monitoring for its JSON counters and failures. Do not reuse the worker or service token as the operator credential.
