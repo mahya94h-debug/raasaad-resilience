@@ -39,11 +39,12 @@ function npmTarballValidatorTests(): void
     };
     $validator=new NpmTarballValidator();
     $valid=$make('valid.tgz',[
+        ['package/','','5'],
         ['package/package.json','{"name":"widget","version":"1.0.0"}'],
         ['package/index.js','module.exports = true;'],
     ]);
     $result=$validator->validate($valid);
-    if($result['status']!=='tar_validated' || $result['entries']!==2){
+    if($result['status']!=='tar_validated' || $result['entries']!==3){
         throw new RuntimeException('valid npm package tarball must pass structural validation');
     }
     $traversal=$make('traversal.tgz',[['package/../../outside.js','x']]);
