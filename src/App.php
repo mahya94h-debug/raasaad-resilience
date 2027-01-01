@@ -53,7 +53,7 @@ final class App
             }
             $migration = file_get_contents($file);
             if ($migration === false) {
-                throw new \\RuntimeException('Migration file cannot be read.');
+                throw new \RuntimeException('Migration file cannot be read.');
             }
             $this->db->beginTransaction();
             try {
@@ -61,7 +61,7 @@ final class App
                 $insert = $this->db->prepare('INSERT INTO resilience_schema_migrations (version, applied_at) VALUES (:version, :applied)');
                 $insert->execute(['version' => $version, 'applied' => gmdate('c')]);
                 $this->db->commit();
-            } catch (\\Throwable $e) {
+            } catch (\Throwable $e) {
                 if ($this->db->inTransaction()) { $this->db->rollBack(); }
                 throw $e;
             }
