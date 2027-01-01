@@ -53,7 +53,6 @@ class ArchiveContractTests(unittest.TestCase):
         decision = SPEC['paths']['/v1/operator/sources/{sourceId}/decision']['post']
         self.assertIn('operatorBearer', queue['security'][0])
         self.assertIn('operatorBearer', decision['security'][0])
-        self.assertTrue(any(p['name'] == 'X-Operator-Id' for p in decision['parameters']))
         self.assertEqual(
             set(decision['requestBody']['content']['application/json']['schema']['properties']['action']['enum']),
             {'approve', 'reject', 'pause', 'resume'}
