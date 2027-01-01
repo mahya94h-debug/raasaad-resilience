@@ -49,14 +49,21 @@ final class RobotsPolicyRefreshService
             $robotsTxt = null;
             try {
                 $response = ($this->fetch)((string)$source['host'], '/robots.txt', self::MAX_DOCUMENT_BYTES);
+                if (!is_array($response)) {
+                    throw new \\RuntimeException('Invalid robots HTTP response.');
+                }
                 $status = (int)($response['status'] ?? 0);
-                if (($status >= 200 && $status < 300) || in_array($status, [404, 410], true)) {
+                $contentType = strtolower(trim((string)($response['headers']['content-type'] ?? '')));
+                if ($status === 200 && str_starts_with($contentType, 'text/plain')) {
                     $fetchStatus = 'available';
-                    $robotsTxt = in_array($status, [404, 410], true) ? '' : (string)($response['body'] ?? '');
-                    if (strlen($robotsTxt) > self::MAX_DOCUMENT_BYTES) {
-                        $fetchStatus = 'unavailable';
-                        $robotsTxt = null;
-                    }
+                    $robotsTxt = is_string($response['body'] ?? null) ? $response['body'] : '';
+                } elseif (in_array($status, [204, 404, 410], true)) {
+                    $fetchStatus = 'available';
+                    $robotsTxt = '';
+                }
+                if ($fetchStatus === 'available' && strlen($robotsTxt) > self::MAX_DOCUMENT_BYTES) {
+                    $fetchStatus = 'unavailable';
+                    $robotsTxt = null;
                 }
             } catch (Throwable) {
                 $fetchStatus = 'unavailable';
