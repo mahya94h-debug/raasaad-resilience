@@ -42,7 +42,7 @@ install -o root -g raasaad-resilience-auditor -m 0640 deploy/env/audit.env.examp
 install -o root -g raasaad-resilience-indexer -m 0640 deploy/env/indexer.env.example /etc/raasaad-resilience/indexer.env
 install -o root -g raasaad-resilience-restorer -m 0640 deploy/env/restore.env.example /etc/raasaad-resilience/restore.env
 
-# Edit all four files locally. Replace every REPLACE_* value and the example hostname.
+# Edit all five files locally. Replace every REPLACE_* value and the example hostname.
 # Do not put real secrets in Git, shell history, tickets or CI logs.
 editor /etc/raasaad-resilience/worker.env
 editor /etc/raasaad-resilience/operator.env
@@ -61,7 +61,7 @@ Check the actual deployment path and working directory before running the comman
 ## Pre-enable validation
 
 - Confirm `stat` shows each environment file as root-owned, mode 0640, and group-readable only by its corresponding service account.
-- Confirm the worker and auditor can traverse the object directory, but only the worker can create objects; the auditor must not have write permission. Confirm the indexer can read objects and write only the index directory.
+- Confirm the worker and auditor can traverse the object directory, but only the worker can create objects; the auditor must not have write permission. Confirm the indexer can read objects and write only the index directory. Confirm the restorer can read objects and write only to the 0700 restore staging directory.
 - Confirm the application tree is not writable by any service identity.
 - Run a controlled one-shot worker test against a staging control plane and staging source; verify lease completion and object digest.
 - Run the robots refresh with a low limit against staging and confirm required-robots sources remain fail-closed on unavailable responses.
@@ -85,7 +85,7 @@ systemctl list-timers 'raasaad-resilience-*'
 - Worker timer wakes every ~15 seconds; the service handles one lease and exits. Timer activations do not overlap an active oneshot service.
 - Robots refresh runs hourly with a maximum batch of 25.
 - Object audit runs weekly and is read-only. Exit 2 means anomalies were found; exit 1 means the audit could not execute.
-- Review `journalctl -u raasaad-resilience-worker.service`, `journalctl -u raasaad-resilience-robots.service`, `journalctl -u raasaad-resilience-audit.service` and `journalctl -u raasaad-resilience-indexer.service` and `journalctl -u 'raasaad-resilience-restore@*.service'`. Do not log environment files or tokens.
+- Review `journalctl -u raasaad-resilience-worker.service`, `journalctl -u raasaad-resilience-robots.service`, `journalctl -u raasaad-resilience-audit.service` and `journalctl -u raasaad-resilience-indexer.service` and `journalctl -u "raasaad-resilience-restore@${OBJECT_SHA256}.service"`. Do not log environment files or tokens.
 - Disable timers before maintenance: `systemctl disable --now raasaad-resilience-worker.timer raasaad-resilience-robots.timer raasaad-resilience-audit.timer raasaad-resilience-indexer.timer`.
 - Never respond to an audit anomaly by deleting or rewriting objects automatically. Preserve the report and use a separately reviewed recovery procedure.
 
