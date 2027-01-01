@@ -1,0 +1,12 @@
+[Unit]
+Description=Schedule RaaSaaD Resilience capture worker
+
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=15s
+RandomizedDelaySec=5s
+AccuracySec=1s
+Unit=raasaad-resilience-worker.service
+
+[Install]
+WantedBy=timers.target
