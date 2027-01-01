@@ -140,4 +140,7 @@ check(App::validRelativePath('/archive/page?id=1'), 'ordinary relative path shou
 require __DIR__ . '/operator_review_test.php';
 operatorReviewTests($pdo, $app, $auth);
 
+require __DIR__ . '/robots_policy_test.php';
+robotsPolicyTests();
+
 echo "Control-plane integration tests passed.\n";

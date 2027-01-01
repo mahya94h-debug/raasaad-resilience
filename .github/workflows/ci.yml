@@ -56,7 +56,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in README.md SECURITY.md docs/ARCHITECTURE.md docs/ROADMAP.md docs/OPERATIONS.md docs/THREAT-MODEL.md docs/CONTROL-PLANE.md api/openapi.json src/SiteClaimService.php src/ContentAddressedFilesystemStore.php database/migrations/002_site_claims.sql tests/contract_test.py tests/run.php tests/storage_test.php; do
+          for file in README.md SECURITY.md docs/ARCHITECTURE.md docs/ROADMAP.md docs/OPERATIONS.md docs/THREAT-MODEL.md docs/CONTROL-PLANE.md api/openapi.json src/SiteClaimService.php src/ContentAddressedFilesystemStore.php src/RobotsPolicy.php docs/ROBOTS-POLICY.md tests/robots_policy_test.php database/migrations/002_site_claims.sql tests/contract_test.py tests/run.php tests/storage_test.php; do
             test -s "$file" || { echo "::error::Missing or empty $file"; exit 1; }
           done
       - name: Validate API contract and security invariants
