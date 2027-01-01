@@ -53,10 +53,21 @@
       <input id="query" type="search" minlength="2" maxlength="120" placeholder="مثلاً jquery، bootstrap، vue…" required>
       <select id="provider" aria-label="منبع">
         <option value="cdnjs">cdnjs</option>
+        <option value="google-fonts">Google Fonts</option>
       </select>
       <button type="submit">جست‌وجو</button>
     </form>
     <div id="results" class="results" aria-live="polite"></div>
+  </section>
+
+  <section class="panel section" id="google-fonts">
+    <h2>بررسی فونت محلی Google Fonts</h2>
+    <p class="muted">نام دقیق خانواده را وارد کن. فقط وقتی همه وزن‌ها و فایل‌های همان نسخه روی رصد موجود و تأییدشده باشند، آدرس CSS محلی ارائه می‌شود.</p>
+    <form class="search" id="font-family-form">
+      <input id="font-family" type="search" minlength="2" maxlength="160" placeholder="مثلاً Roboto یا Noto Sans Arabic" required>
+      <button type="submit">بررسی دسترس‌پذیری</button>
+    </form>
+    <div id="font-results" class="results" aria-live="polite"></div>
   </section>
 
   <section class="section">
@@ -197,6 +208,39 @@
       data.data.forEach(item => results.append(renderResult(item)));
     } catch (_) {
       results.replaceChildren(make('p','muted','جست‌وجو در دسترس نیست؛ پس از راه‌اندازی سرویس دوباره تلاش کن.'));
+    }
+  });
+  $('font-family-form').addEventListener('submit',async (event) => {
+    event.preventDefault();
+    const family=$('font-family').value.trim();
+    const results=$('font-results');
+    results.replaceChildren(make('p','muted','در حال بررسی فایل‌های فونت…'));
+    try {
+      const params=new URLSearchParams({family});
+      const response=await fetch('/v1/cdn/fonts/google/availability?'+params.toString(),{headers:{'Accept':'application/json'}});
+      const data=await response.json();
+      if (!response.ok) throw new Error(data.error || 'availability');
+      results.replaceChildren();
+      data.versions.forEach(version => {
+        const card=make('article','result');
+        card.append(make('strong','',family+' · '+version.faces.available+'/'+version.faces.total+' فایل آماده'));
+        card.append(make('p','muted','وزن‌ها: '+version.weights.join(', ')+' · سبک ایتالیک: '+(version.italic?'بله':'خیر')));
+        if (version.stylesheetUrl) {
+          const url=make('div','url',version.stylesheetUrl);
+          card.append(url);
+          const button=make('button','copy','کپی آدرس CSS');
+          button.type='button';
+          button.addEventListener('click',() => copy(version.stylesheetUrl,button));
+          card.append(button);
+          const snippet='<link rel="stylesheet" href="'+version.stylesheetUrl+'">';
+          card.append(make('pre','snippet',snippet));
+        } else {
+          card.append(make('p','muted','این نسخه هنوز کامل روی رصد آماده نیست؛ تا تکمیل همه فایل‌ها از آن در سایت استفاده نکن.'));
+        }
+        results.append(card);
+      });
+    } catch (_) {
+      results.replaceChildren(make('p','muted','خانواده پیدا نشد یا وضعیت فونت در دسترس نیست. از فایل خارجی به‌عنوان fallback زمان قطعی استفاده نکن.'));
     }
   });
   loadStatus();

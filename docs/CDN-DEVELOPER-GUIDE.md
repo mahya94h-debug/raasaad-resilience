@@ -32,7 +32,7 @@ After explicit family discovery, license review and verification of every reques
       href="https://cdn.raasaad.ir/fonts/google/Roboto/[css_sha256].css">
 ```
 
-The stylesheet contains only local WOFF2 URLs and preserves weight, style, display and unicode-range declarations. It fails closed with 503 until every face in that exact snapshot is approved, verified and present; it never falls back to fonts.googleapis.com or fonts.gstatic.com. The route is implemented in repository code but not production-live until DNS, TLS, Nginx internal object routing and verified local objects are deployed.
+The stylesheet contains only local WOFF2 URLs and preserves weight, style, display and unicode-range declarations. Before wiring it into a site, query `GET https://cdn.raasaad.ir/v1/cdn/fonts/google/availability?family=Roboto`. Use only a non-null `stylesheetUrl` from a version whose `faces.complete` is `true`; otherwise the family is not outage-ready on the mirror yet. It fails closed with 503 until every face in that exact snapshot is approved, verified and present; it never falls back to fonts.googleapis.com or fonts.gstatic.com. The route is implemented in repository code but not production-live until DNS, TLS, Nginx internal object routing and verified local objects are deployed.
 
 ## Production integration rules
 
