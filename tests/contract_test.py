@@ -66,6 +66,16 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertEqual(schema['properties']['robotsTxt']['maxLength'], 12000)
         self.assertEqual(set(schema['properties']['fetchStatus']['enum']), {'available', 'unavailable'})
 
+    def test_npm_file_rights_review_uses_operator_credentials(self):
+        queue = SPEC['paths']['/v1/operator/npm/files/review-queue']['get']
+        decision = SPEC['paths']['/v1/operator/npm/files/{fileId}/decision']['post']
+        self.assertIn('operatorBearer', queue['security'][0])
+        self.assertIn('operatorBearer', decision['security'][0])
+        schema = decision['requestBody']['content']['application/json']['schema']
+        self.assertFalse(schema['additionalProperties'])
+        self.assertEqual(set(schema['properties']['action']['enum']), {'approve', 'deny', 'revoke'})
+        self.assertIn('licenseEvidenceUri', schema['properties'])
+
     def test_worker_lease_endpoints_use_dedicated_credentials(self):
         claim = SPEC['paths']['/v1/worker/captures/claim']['post']
         complete = SPEC['paths']['/v1/worker/captures/{captureId}/complete']['post']
