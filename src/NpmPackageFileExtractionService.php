@@ -110,6 +110,8 @@ final class NpmPackageFileExtractionService
             $packageBytes=(int)$packageUsage['bytes'];
             $quotaReached=false;
 
+            $canonicalPackage=(string)$parent['namespace']!==''?
+                (string)$parent['namespace'].'/'.(string)$parent['package_name']:(string)$parent['package_name'];
             $this->validator->extractFiles(
                 $archivePath,
                 $this->quarantineRoot,
@@ -198,7 +200,7 @@ final class NpmPackageFileExtractionService
                     $packageFiles++;$packageBytes+=$size;$globalBytes+=$size;
                     $counters['files_stored']++;$counters['bytes_stored']+=$size;
                 },
-                (string)$parent['package_name'],
+                $canonicalPackage,
                 (string)$parent['version']
             );
 
