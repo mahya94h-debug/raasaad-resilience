@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Raasaad\\Resilience\\App;
 
 function operatorReviewTests(PDO $pdo, App $app, array $auth): void
 {
