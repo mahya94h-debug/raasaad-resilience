@@ -15,14 +15,14 @@ function robotsIngestionTests(PDO $pdo, App $app, array $serviceAuth): void
     check($source['status'] === 201, 'robots ingestion source should be registered');
     $id = $source['body']['id'];
     $pdo->prepare("UPDATE resilience_sources SET status = 'active' WHERE id = ?")->execute([$id]);
-    $capture = $app->handle('POST','/v1/captures',$serviceAuth,json_encode([
-        'sourceId'=>$id,'path'=>'/robots-check','idempotencyKey'=>'robots-ingest-capture-001',
-    ],JSON_THROW_ON_ERROR));
-    check($capture['status'] === 202, 'robots ingestion capture should queue');
     $blockedCapture = $app->handle('POST','/v1/captures',$serviceAuth,json_encode([
         'sourceId'=>$id,'path'=>'/private/secret','idempotencyKey'=>'robots-ingest-capture-002',
     ],JSON_THROW_ON_ERROR));
     check($blockedCapture['status'] === 202, 'robots disallow fixture should queue before policy ingestion');
+    $capture = $app->handle('POST','/v1/captures',$serviceAuth,json_encode([
+        'sourceId'=>$id,'path'=>'/robots-check','idempotencyKey'=>'robots-ingest-capture-001',
+    ],JSON_THROW_ON_ERROR));
+    check($capture['status'] === 202, 'robots ingestion capture should queue');
     $unauthorized = $app->handle('POST','/v1/operator/sources/'.$id.'/robots-policy',$serviceAuth,'{}');
     check($unauthorized['status'] === 401, 'robots policy ingestion must require dedicated operator auth');
     $unavailable = $app->handle('POST','/v1/operator/sources/'.$id.'/robots-policy',$operator,json_encode(['fetchStatus'=>'unavailable'],JSON_THROW_ON_ERROR));
