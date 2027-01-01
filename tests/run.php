@@ -38,6 +38,7 @@ $tenantSourceId = $verified['body']['sourceId'];
 check($verified['body']['sourceStatus'] === 'pending_review', 'DNS proof must not bypass archive policy review');
 $claimRead = $app->handle('GET', $claimPath, $auth, '');
 check($claimRead['status'] === 200, 'tenant can read its own claim');
+check(!array_key_exists('dnsRecordValue', $claimRead['body']), 'verification secret must only be returned at creation');
 $otherTenantRead = $app->handle('GET', '/v1/tenants/43/site-claims/' . $claimId, $auth, '');
 check($otherTenantRead['status'] === 404, 'tenant cannot read another tenant claim');
 $duplicateClaim = $app->handle('POST', '/v1/tenants/43/site-claims', $auth, json_encode(['host'=>'owned.example'], JSON_THROW_ON_ERROR));
