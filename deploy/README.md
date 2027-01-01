@@ -142,3 +142,4 @@ journalctl -u raasaad-resilience-npm-replication.service
 ```
 
 The follower uses the documented `replicate.npmjs.com/registry/_changes` endpoint with `since` and `limit`. It does not use deprecated `include_docs`, attachments, or legacy streaming modes. It queues package identifiers and deletion events only; package metadata and tarball retrieval are separate future stages. No package is automatically approved or published.
+\n\n### npm metadata worker\n\nInstall `raasaad-resilience-npm-metadata.service` and `.timer` only after migration 018 is applied to the same persistent database used by the API and npm replication worker. Reuse the reviewed `/etc/raasaad-resilience/npm-replication.env` file. The worker fetches abbreviated package metadata only; it does not download tarballs or publish files.\n
