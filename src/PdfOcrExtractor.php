@@ -15,6 +15,7 @@ final class PdfOcrExtractor implements PdfDocumentExtractor
     private string $pdfinfo;
     private string $pdftoppm;
     private string $tesseract;
+    private string $pdftotext;
     private string $languages;
     private int $maxPages;
     private int $maxPixels;
@@ -29,6 +30,7 @@ final class PdfOcrExtractor implements PdfDocumentExtractor
         string $pdfinfo='/usr/bin/pdfinfo',
         string $pdftoppm='/usr/bin/pdftoppm',
         string $tesseract='/usr/bin/tesseract',
+        string $pdftotext='/usr/bin/pdftotext',
         string $prlimit='/usr/bin/prlimit',
         string $languages='fas+eng',
         int $maxPages=50,
@@ -39,7 +41,7 @@ final class PdfOcrExtractor implements PdfDocumentExtractor
         int $maxTotalWallSeconds=3600,
         ?callable $commandRunner=null
     ) {
-        foreach([$pdfinfo,$pdftoppm,$tesseract] as $binary){
+        foreach([$pdfinfo,$pdftoppm,$tesseract,$pdftotext] as $binary){
             if(!str_starts_with($binary,'/') || str_contains($binary,"\0") ||
                 str_contains($binary,'/../') || str_contains($binary,'/./')){
                 throw new RuntimeException('OCR executable paths must be absolute and fixed.');
@@ -52,7 +54,7 @@ final class PdfOcrExtractor implements PdfDocumentExtractor
             $maxTotalCharacters<1024 || $maxTotalCharacters>50000000 || $maxTotalWallSeconds<60 || $maxTotalWallSeconds>7200){
             throw new RuntimeException('Invalid OCR languages or resource ceilings.');
         }
-        $this->pdfinfo=$pdfinfo;$this->pdftoppm=$pdftoppm;$this->tesseract=$tesseract;
+        $this->pdfinfo=$pdfinfo;$this->pdftoppm=$pdftoppm;$this->tesseract=$tesseract;$this->pdftotext=$pdftotext;
         $this->languages=$languages;$this->maxPages=$maxPages;$this->maxPixels=$maxPixels;
         $this->maxImageBytes=$maxImageBytes;$this->maxPageCharacters=$maxPageCharacters;
         $this->maxTotalCharacters=$maxTotalCharacters;$this->maxTotalWallSeconds=$maxTotalWallSeconds;$this->commandRunner=$commandRunner;
@@ -61,7 +63,7 @@ final class PdfOcrExtractor implements PdfDocumentExtractor
 
     public function version(): string
     {
-        return 'tesseract-ocr-v1-'.substr(hash('sha256',$this->languages),0,12);
+        return 'tesseract-ocr-v1-'.str_replace('+','-',$this->languages);
     }
 
     /** @return array{documents:list<array{path:string,text:string,characters:int}>,total_characters:int,pages:int} */
@@ -78,6 +80,11 @@ final class PdfOcrExtractor implements PdfDocumentExtractor
         if(!is_string($head) || !str_starts_with($head,'%PDF-')){throw new RuntimeException('OCR PDF signature is invalid.');}
 
         $started=microtime(true);
+        // OCR is a fallback only for image-only PDFs; do not duplicate an existing text layer.
+        $textLayer=$this->run([$this->pdftotext,'-enc','UTF-8','-q',$realFile,'-'],
+            $realWork,$this->limits(15,10,268435456,1048576,1048576));
+        if($textLayer['exit_code']!==0){throw new RuntimeException('PDF text-layer probe failed; OCR fallback is not safe to continue.');}
+        if(trim($textLayer['stdout'])!==''){throw new RuntimeException('PDF already contains extractable text; OCR fallback is reserved for image-only PDFs.');}
         $info=$this->run([$this->pdfinfo,$realFile],$realWork,$this->limits(15,10,268435456,65536,1048576));
         if($info['exit_code']!==0 || !preg_match('/^Pages:\s*([0-9]+)\s*$/m',$info['stdout'],$match)){
             throw new RuntimeException('PDF page count could not be safely determined.');
@@ -110,6 +117,7 @@ final class PdfOcrExtractor implements PdfDocumentExtractor
                     $this->tesseract,$image,'stdout','-l',$this->languages,'--psm','3',
                 ],$realWork,$this->limits(30,25,805306368,2097152,1048576));
                 if($ocr['exit_code']!==0){throw new RuntimeException('Tesseract OCR failed; verify configured language packs.');}
+                if(microtime(true)-$started>$this->maxTotalWallSeconds){throw new RuntimeException('PDF OCR exceeded the total wall-clock budget.');}
                 if(preg_match('//u',$ocr['stdout'])!==1){throw new RuntimeException('Tesseract returned invalid UTF-8.');}
                 $text=$this->normalize($ocr['stdout']);
                 if($text===''){continue;}
