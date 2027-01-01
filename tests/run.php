@@ -187,6 +187,9 @@ npmTarballCandidateTests($pdo);
 require __DIR__ . '/npm_tarball_validator_test.php';
 npmTarballValidatorTests();
 
+require __DIR__ . '/npm_tarball_ingestion_test.php';
+npmTarballIngestionTests($pdo);
+
 require __DIR__ . '/safe_http_stream_fetcher_test.php';
 safeHttpStreamFetcherTests();
 
