@@ -127,7 +127,7 @@ final class NpmTarballValidator
 
     private function assertPackagePath(string $path,bool $directory): void
     {
-        if($path==='' || strlen($path)>1024 || str_contains($path,"\0") ||
+        if($path==='' || strlen($path)>1024 || preg_match('/[\\x00-\\x1F\\x7F]/',$path) ||
             str_contains($path,'\\') || str_starts_with($path,'/') ||
             preg_match('/^[A-Za-z]:/',$path) || preg_match('/%2e|%2f|%5c/i',$path)){
             throw new RuntimeException('npm tarball contains an unsafe member path.');
