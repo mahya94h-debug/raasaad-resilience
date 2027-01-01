@@ -105,7 +105,7 @@ final class NpmTarballIngestionService
 
             $this->verifySri($artifact, $temporary);
             try {
-                $validation = $this->validator->validate($temporary);
+                $validation = $this->validator->validate($temporary, (string) $artifact['package_name'], (string) $artifact['version']);
             } catch (Throwable $e) {
                 $this->quarantine($artifact, 'npm_tarball_archive_rejected',
                     'npm tarball failed bounded gzip/tar structural validation.');
