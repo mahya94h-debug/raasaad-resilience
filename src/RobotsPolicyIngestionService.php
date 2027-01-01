@@ -59,15 +59,16 @@ final class RobotsPolicyIngestionService
         }
 
         $checkedAt = gmdate('Y-m-d\\TH:i:s\\Z');
+        $nextRefreshAt = gmdate('Y-m-d\\TH:i:s\\Z', time() + ($fetchStatus === 'available' ? 86400 : 3600));
         $update = $this->db->prepare(
             'UPDATE resilience_sources
              SET robots_policy_status = :status, robots_policy_sha256 = :digest,
-                 robots_checked_at = :checked, robots_crawl_delay_seconds = :delay,
-                 robots_policy_content = :content
+                 robots_checked_at = :checked, robots_next_refresh_at = :next_refresh,
+                 robots_crawl_delay_seconds = :delay, robots_policy_content = :content
              WHERE id = :id'
         );
         $update->execute([
-            'status'=>$fetchStatus, 'digest'=>$digest, 'checked'=>$checkedAt,
+            'status'=>$fetchStatus, 'digest'=>$digest, 'checked'=>$checkedAt, 'next_refresh'=>$nextRefreshAt,
             'delay'=>$delay, 'content'=>$fetchStatus === 'available' ? $data->robotsTxt : null, 'id'=>$sourceId,
         ]);
         return $this->response(200, [
