@@ -2,7 +2,7 @@
 
 ## Current state
 
-An internal PHP control-plane prototype exists with operator-gated source registration, capture leases, a pinned HTTPS fetcher, a one-shot capture worker, WARC response records, strict WARC verification, private content-addressed storage, a read-only integrity audit, a bounded-memory rebuildable CDXJ index and a private single-object restore drill. It also includes a bounded robots policy refresh command. No worker or scheduler is installed in production; there is no customer portal, safe archive-serving path, retention/deletion workflow, restore service or production deployment. The prototype must remain private.
+An internal PHP control-plane prototype exists with operator-gated source registration, capture leases, a pinned HTTPS fetcher, a one-shot capture worker, WARC response records, strict WARC verification, private content-addressed storage, a read-only integrity audit, a bounded-memory rebuildable CDXJ index and a private single-object restore drill. It also includes a bounded robots policy refresh command. No worker or scheduler is installed in production; there is no customer portal, safe archive-serving path, retention/deletion workflow, full restore service or production deployment; a private single-object restore drill is available. The prototype must remain private.
 
 ## Local verification
 
