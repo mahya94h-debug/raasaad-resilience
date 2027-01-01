@@ -10,6 +10,7 @@ These files package the existing one-shot commands for a Linux host using system
 - Worker: `raasaad-resilience-worker`, may write objects and reach HTTPS endpoints.
 - Robots operator: `raasaad-resilience-operator`, owns a separate database identity and operator token.
 - Auditor: `raasaad-resilience-auditor`, can read objects through the shared group and has no network address families.
+- Indexer: `raasaad-resilience-indexer`, can read objects and write only the private CDXJ index directory; it has no network address families.
 
 The object-store auditor group is the only shared data permission: the worker owns the root and shard directories (0750/02750), objects are 0640, and the auditor receives read/traverse only. The audit service also mounts the object store read-only and has no network address families. Do not add the operator to the auditor group.
 
@@ -37,12 +38,14 @@ install -d -o root -g root -m 0755 /etc/raasaad-resilience
 install -o root -g raasaad-resilience-worker -m 0640 deploy/env/worker.env.example /etc/raasaad-resilience/worker.env
 install -o root -g raasaad-resilience-operator -m 0640 deploy/env/operator.env.example /etc/raasaad-resilience/operator.env
 install -o root -g raasaad-resilience-auditor -m 0640 deploy/env/audit.env.example /etc/raasaad-resilience/audit.env
+install -o root -g raasaad-resilience-indexer -m 0640 deploy/env/indexer.env.example /etc/raasaad-resilience/indexer.env
 
 # Edit the three files locally. Replace every REPLACE_* value and the example hostname.
 # Do not put real secrets in Git, shell history, tickets or CI logs.
 editor /etc/raasaad-resilience/worker.env
 editor /etc/raasaad-resilience/operator.env
 editor /etc/raasaad-resilience/audit.env
+editor /etc/raasaad-resilience/indexer.env
 
 install -o root -g root -m 0644 deploy/systemd/*.service /etc/systemd/system/
 install -o root -g root -m 0644 deploy/systemd/*.timer /etc/systemd/system/
@@ -60,6 +63,7 @@ Check the actual deployment path and working directory before running the comman
 - Run a controlled one-shot worker test against a staging control plane and staging source; verify lease completion and object digest.
 - Run the robots refresh with a low limit against staging and confirm required-robots sources remain fail-closed on unavailable responses.
 - Run the audit twice: clean store should return 0; a controlled test fixture with a corrupt object should return 2. Never create corruption in production data.
+- Run a CDXJ rebuild with a small chunk size on staging; verify record count, output SHA-256, sorted URL keys and preservation of the prior index when a WARC object is corrupt.
 - Verify firewall rules, DNS, TLS, log collection, disk alerts and a restore drill.
 
 Only after all checks pass should an operator enable the timers:
@@ -68,6 +72,7 @@ Only after all checks pass should an operator enable the timers:
 systemctl enable --now raasaad-resilience-worker.timer
 systemctl enable --now raasaad-resilience-robots.timer
 systemctl enable --now raasaad-resilience-audit.timer
+systemctl enable --now raasaad-resilience-indexer.timer
 systemctl list-timers 'raasaad-resilience-*'
 ```
 
