@@ -2,7 +2,7 @@
 
 ## Current state
 
-An internal PHP control-plane prototype exists. It can register sources in a pending-review state and enqueue idempotent capture requests after operator approval. There is no capture worker, object storage, customer portal, backup/restore service or production deployment. The prototype must remain private.
+An internal PHP control-plane prototype exists with operator-gated source registration, capture leases, a pinned HTTPS fetcher, a one-shot capture worker, WARC response records, private content-addressed storage and a read-only integrity audit. It also includes a bounded robots policy refresh command. No worker or scheduler is installed in production; there is no customer portal, safe archive-serving path, retention/deletion workflow, restore service or production deployment. The prototype must remain private.
 
 ## Local verification
 
