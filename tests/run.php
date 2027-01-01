@@ -168,6 +168,9 @@ require __DIR__ . '/robots_refresh_test.php';
 
 require __DIR__ . '/library_catalog_test.php';
 libraryCatalogTests($pdo, $app, $auth);
+
+require __DIR__ . '/library_pdf_intake_test.php';
+libraryPdfIntakeTests($pdo);
 robotsRefreshTests($pdo, $app, $auth);
 
 echo "Control-plane integration tests passed.\n";
