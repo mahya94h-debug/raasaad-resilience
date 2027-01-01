@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Raasaad\Resilience\ContentAddressedFilesystemStore;
 use Raasaad\Resilience\EpubArchiveValidator;
 use Raasaad\Resilience\LibraryEpubIntakeService;
-use ZipArchive;
 
 function libraryEpubIntakeTests(PDO $pdo): void
 {
