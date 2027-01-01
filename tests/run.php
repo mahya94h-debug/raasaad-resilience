@@ -137,4 +137,7 @@ check(!App::validRelativePath('/%252e%252e/private'), 'nested percent encoding m
 check(!App::validRelativePath('//evil.example/path'), 'protocol-relative path must be rejected');
 check(App::validRelativePath('/archive/page?id=1'), 'ordinary relative path should be accepted');
 
+require __DIR__ . '/operator_review_test.php';
+operatorReviewTests($pdo, $app, $auth);
+
 echo "Control-plane integration tests passed.\n";

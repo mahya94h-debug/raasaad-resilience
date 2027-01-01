@@ -11,7 +11,7 @@
 - [x] Versioned internal API contract and threat model.
 - [x] Authenticated source registry with explicit rights basis and pending-review default.
 - [x] Durable capture request records with idempotency and approved-source gate.
-- [ ] Operator workflow for source review, pause and takedown.
+- [x] Operator workflow for source review, pause and rejection (takedown API is included as rejection; public takedown request intake remains future work).
 - [x] Tenant-scoped DNS TXT domain ownership verification with expiring challenges.
 - [ ] Crawl policy, robots and rate-limit enforcement in the worker.
 - [ ] Safe fetcher with SSRF and redirect protections.

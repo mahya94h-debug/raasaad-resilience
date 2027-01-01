@@ -48,6 +48,16 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertIn('path', schema['required'])
         self.assertFalse(schema['additionalProperties'])
 
+    def test_operator_review_endpoints_use_separate_credentials(self):
+        queue = SPEC['paths']['/v1/operator/sources/review-queue']['get']
+        decision = SPEC['paths']['/v1/operator/sources/{sourceId}/decision']['post']
+        self.assertIn('operatorBearer', queue['security'][0])
+        self.assertIn('operatorBearer', decision['security'][0])
+        self.assertEqual(
+            set(decision['requestBody']['content']['application/json']['schema']['properties']['action']['enum']),
+            {'approve', 'reject', 'pause', 'resume'}
+        )
+
     def test_source_requires_rights_and_policy(self):
         schema = SPEC['components']['schemas']['SourceCreate']
         self.assertIn('rightsBasis', schema['required'])

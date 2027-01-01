@@ -401,6 +401,99 @@
           }
         }
       }
+    },
+    "/v1/operator/sources/review-queue": {
+      "get": {
+        "operationId": "listPendingSourceReviews",
+        "tags": [
+          "Operator review"
+        ],
+        "security": [
+          {
+            "operatorBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pending source review queue"
+          },
+          "401": {
+            "description": "Operator authentication required"
+          }
+        }
+      }
+    },
+    "/v1/operator/sources/{sourceId}/decision": {
+      "post": {
+        "operationId": "decideSourceReview",
+        "tags": [
+          "Operator review"
+        ],
+        "security": [
+          {
+            "operatorBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sourceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action",
+                  "reason"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject",
+                      "pause",
+                      "resume"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Source state changed and audit event recorded"
+          },
+          "401": {
+            "description": "Operator authentication required"
+          },
+          "404": {
+            "description": "Source not found"
+          },
+          "409": {
+            "description": "Invalid source state transition"
+          },
+          "422": {
+            "description": "Invalid decision or reason"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -409,6 +502,11 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "opaque service credential"
+      },
+      "operatorBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "dedicated operator credential"
       }
     },
     "schemas": {
