@@ -26,7 +26,7 @@ final class NpmTarballCandidateService
         }
         $enabled = $this->db->query("SELECT enabled FROM resilience_cdn_providers WHERE provider_id='npm'")->fetchColumn();
         if ((int) $enabled !== 1) {
-            return ['status'=>'disabled','packages'=>0,'candidates'=>0,'skipped'=>0,'remaining'=>0];
+            return ['status'=>'disabled','packages'=>0,'candidates'=>0,'conflicts'=>0,'skipped'=>0,'remaining'=>0];
         }
         $query = $this->db->prepare(
             "SELECT m.package_name,m.last_change_seq,m.payload_sha256,m.metadata_json
@@ -41,6 +41,7 @@ final class NpmTarballCandidateService
         $query->execute();
         $packages=$query->fetchAll();
         $candidateCount=0;
+        $conflicts=0;
         $skipped=0;
         foreach ($packages as $package) {
             try {
@@ -103,6 +104,48 @@ final class NpmTarballCandidateService
                             'source'=>$dist['tarball'],'sri256'=>$sri['sha256'],'sri384'=>$sri['sha384'],
                             'sri512'=>$sri['sha512'],'seen'=>$now,'created'=>$now,'updated'=>$now,
                         ]);
+                        if ($insert->rowCount()===0) {
+                            $existingQuery=$this->db->prepare(
+                                "SELECT id,source_uri,sri_sha256,sri_sha384,sri_sha512,state
+                                 FROM resilience_cdn_artifacts
+                                 WHERE provider_id='npm' AND namespace=:namespace AND package_name=:name
+                                   AND version=:version AND path='package.tgz'"
+                            );
+                            $existingQuery->execute(['namespace'=>$namespace,'name'=>$name,'version'=>$version]);
+                            $existing=$existingQuery->fetch();
+                            if ($existing && ((string)$existing['source_uri']!==$dist['tarball'] ||
+                                ($existing['sri_sha256']??null)!==$sri['sha256'] ||
+                                ($existing['sri_sha384']??null)!==$sri['sha384'] ||
+                                ($existing['sri_sha512']??null)!==$sri['sha512'])) {
+                                if (in_array($existing['state'],['discovered','eligible_pending_ingestion'],true)) {
+                                    $this->db->prepare(
+                                        "UPDATE resilience_cdn_artifacts SET state='quarantined',updated_at=:updated
+                                         WHERE id=:id AND state IN ('discovered','eligible_pending_ingestion')"
+                                    )->execute(['updated'=>$now,'id'=>$existing['id']]);
+                                }
+                                $conflictAudit=$this->db->prepare(
+                                    "INSERT INTO resilience_cdn_audit_events
+                                     (artifact_id,provider_id,action,actor_id,reason,policy_revision,metadata_json,created_at)
+                                     VALUES (:artifact,'npm','npm_version_metadata_conflict','npm-metadata-worker',
+                                      'An immutable npm version changed its source URI or upstream integrity metadata.',
+                                      (SELECT policy_revision FROM resilience_cdn_providers WHERE provider_id='npm'),
+                                      :metadata,:created)"
+                                );
+                                $conflictAudit->execute([
+                                    'artifact'=>$existing['id'],
+                                    'metadata'=>json_encode([
+                                        'package'=>$package['package_name'],'version'=>$version,
+                                        'metadata_sha256'=>$package['payload_sha256'],
+                                        'previous_state'=>$existing['state'],
+                                        'previous_source_uri'=>$existing['source_uri'],
+                                        'observed_source_uri'=>$dist['tarball'],
+                                        'downloaded'=>false,
+                                    ],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES),
+                                    'created'=>$now,
+                                ]);
+                                $conflicts++;
+                            }
+                        }
                         if ($insert->rowCount()===1) {
                             $createdForPackage++;
                             $audit=$this->db->prepare(
@@ -158,7 +201,7 @@ final class NpmTarballCandidateService
              WHERE q.is_deleted=0 AND q.status='metadata_fetched'
                AND (s.package_name IS NULL OR s.metadata_sha256<>m.payload_sha256)"
         )->fetchColumn();
-        return ['status'=>'ok','packages'=>count($packages),'candidates'=>$candidateCount,'skipped'=>$skipped,'remaining'=>$remaining];
+        return ['status'=>'ok','packages'=>count($packages),'candidates'=>$candidateCount,'conflicts'=>$conflicts,'skipped'=>$skipped,'remaining'=>$remaining];
     }
 
     /** @return array{sha256:?string,sha384:?string,sha512:?string,selected:string}|null */
