@@ -65,7 +65,7 @@ final class NpmPackageMetadataConnector
                 throw new RuntimeException('npm package metadata contains an untrusted tarball URI.');
             }
             if (isset($dist['integrity']) && (!is_string($dist['integrity']) ||
-                !preg_match('/^(sha256|sha384|sha512)-[A-Za-z0-9+\/=]+(?:\?[^\s]+)?$/D', $dist['integrity']))) {
+                !preg_match('/^(sha1|sha256|sha384|sha512)-[A-Za-z0-9+\/=]+(?:\?[^\s]+)?$/D', $dist['integrity']))) {
                 throw new RuntimeException('npm package metadata contains an invalid integrity value.');
             }
             if (isset($manifest['license']) && ((!is_string($manifest['license']) && !is_array($manifest['license'])) ||
