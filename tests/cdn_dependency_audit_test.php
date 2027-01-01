@@ -48,7 +48,9 @@ CSS
         if(str_contains($dependency['sourceUrl'],'vue@latest')) $unpinned=$dependency;
     }
     if(!$jquery||$jquery['referenceCount']!==2||
-        $jquery['candidateLocalUrl']!=='https://cdn.raasaad.ir/cdnjs/jquery/3.7.1/jquery.min.js') {
+        $jquery['candidateLocalUrl']!=='https://cdn.raasaad.ir/cdnjs/jquery/3.7.1/jquery.min.js'||
+        $jquery['availabilityCheckUrl']!=='https://cdn.raasaad.ir/v1/cdn/availability'||
+        $jquery['availabilityRequest']!==['provider'=>'cdnjs','package'=>'jquery','version'=>'3.7.1','path'=>'jquery.min.js']) {
         throw new RuntimeException('cdnjs URLs must map to exact versioned RaaSaaD candidate URLs with reference counts.');
     }
     if(!$scoped||$scoped['candidateLocalUrl']!=='https://cdn.raasaad.ir/npm/@scope/widget@1.2.3/dist/index.js') {
