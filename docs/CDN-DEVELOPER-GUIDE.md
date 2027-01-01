@@ -23,6 +23,16 @@ registry=https://cdn.raasaad.ir/npm/
 
 Always copy the exact URL and SRI value from the live RaaSaaD catalog. The examples above must not be copied as-is unless those exact artifacts appear as verified in the catalog.
 
+## Build a migration plan
+
+After running the offline site audit, generate one plan containing deduplicated provider-specific availability requests:
+
+~~~sh
+php bin/build-cdn-migration-plan.php ./cdn-audit-report.json --output=./cdn-migration-plan.json
+~~~
+
+The plan is local JSON only. It does not send dependencies, contact the mirror or rewrite files. Submit its cdnjs/npm request bodies manually, check Google Fonts families separately, and migrate only entries confirmed available with their returned SRI values.
+
 ## Audit a website before migration
 
 Run the offline scanner against your production build directory:
