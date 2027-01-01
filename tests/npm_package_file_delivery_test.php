@@ -52,6 +52,28 @@ function npmPackageFileDeliveryTests(PDO $pdo): void
     $app=new App($pdo);
     $headers=['Host'=>'cdn.raasaad.ir'];
     $url='/npm/@scope/widget@1.2.3/dist/index.js';
+    $availability=$app->handle('POST','/v1/cdn/npm/files/availability',$headers,json_encode([
+        'files'=>[
+            ['package'=>'@scope/widget','version'=>'1.2.3','path'=>'dist/index.js'],
+            ['package'=>'@scope/widget','version'=>'1.2.3','path'=>'dist/not-present.js'],
+        ],
+    ],JSON_THROW_ON_ERROR));
+    if($availability['status']!==200 || $availability['body']['count']!==2 ||
+        $availability['body']['data'][0]['available']!==true ||
+        $availability['body']['data'][0]['url']!=='https://cdn.raasaad.ir/npm/@scope/widget@1.2.3/dist/index.js' ||
+        $availability['body']['data'][0]['sri']['sha512']!=='sha512-'.base64_encode(hash('sha512',$fileBytes,true)) ||
+        $availability['body']['data'][1]['available']!==false ||
+        $availability['body']['data'][1]['url']!==null) {
+        throw new RuntimeException('npm static file availability must expose only exact, fully verified local file URLs and SRI.');
+    }
+    $wrongAvailabilityHost=$app->handle('POST','/v1/cdn/npm/files/availability',['Host'=>'raasaad.ir'],json_encode([
+        'files'=>[['package'=>'@scope/widget','version'=>'1.2.3','path'=>'dist/index.js']],
+    ],JSON_THROW_ON_ERROR));
+    if($wrongAvailabilityHost['status']!==421) throw new RuntimeException('npm static file availability must be restricted to the CDN hostname.');
+    $badCoordinate=$app->handle('POST','/v1/cdn/npm/files/availability',$headers,json_encode([
+        'files'=>[['package'=>'@scope/widget','version'=>'1.2.3','path'=>'../secret.js']],
+    ],JSON_THROW_ON_ERROR));
+    if($badCoordinate['status']!==422) throw new RuntimeException('npm static file availability must reject traversal coordinates.');
     $served=$app->handle('GET',$url,$headers,'');
     if($served['status']!==200 || $served['headers']['Content-Type']!=='application/javascript' ||
         $served['headers']['Access-Control-Allow-Origin']!=='*' ||
