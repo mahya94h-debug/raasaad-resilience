@@ -245,6 +245,9 @@ require __DIR__ . '/cdn_artifact_ingestion_test.php';
 cdnArtifactIngestionTests($pdo);
 
 require __DIR__ . '/cdn_public_delivery_test.php';
+
+require __DIR__ . '/cdn_artifact_availability_test.php';
+cdnArtifactAvailabilityTests($pdo);
 cdnPublicDeliveryTests($pdo);
 
 require __DIR__ . '/cdn_catalog_read_test.php';
