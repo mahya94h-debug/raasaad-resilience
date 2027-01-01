@@ -23,6 +23,16 @@ registry=https://cdn.raasaad.ir/npm/
 
 Always copy the exact URL and SRI value from the live RaaSaaD catalog. The examples above must not be copied as-is unless those exact artifacts appear as verified in the catalog.
 
+## Audit a website before migration
+
+Run the offline scanner against your production build directory:
+
+~~~sh
+php bin/audit-site-cdn-dependencies.php ./dist --json --output=./cdn-audit-report.json
+~~~
+
+It inventories recognized cdnjs, jsDelivr npm, unpkg and Google Fonts URLs without network requests, uploading data or modifying your site. Candidate URLs in the report are not availability confirmations. Check exact npm file coordinates with the batch availability API, and use Google Fonts only when its family endpoint reports a complete snapshot. Review unsupported, dynamic and unpinned references manually; this scanner does not prove full dependency-graph closure.
+
 ## npm static package files
 
 When an extracted package file has its own rights approval and the parent package remains verified, use the exact npm coordinate:
