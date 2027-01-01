@@ -32,7 +32,7 @@ final class CdnCatalogReadService
         }
         $where="a.state='available_verified' AND a.redistribution_status='approved' AND p.enabled=1 AND instr(lower(a.package_name),lower(:term))>0";
         $params=['term'=>$term];
-        if ($provider!=='') { $where.=' AND provider_id=:provider'; $params['provider']=$provider; }
+        if ($provider!=='') { $where.=' AND a.provider_id=:provider'; $params['provider']=$provider; }
         $count=$this->db->prepare('SELECT COUNT(*) FROM resilience_cdn_artifacts a JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id WHERE '.$where);
         $count->execute($params);
         $total=(int)$count->fetchColumn();
@@ -48,7 +48,11 @@ final class CdnCatalogReadService
         $data=[];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $segments=array_map('rawurlencode',explode('/',(string)$row['path']));
-            $base='https://cdn.raasaad.ir/'.rawurlencode((string)$row['provider_id']).'/'.rawurlencode((string)$row['package_name']).'/'.rawurlencode((string)$row['version']).'/'.implode('/',$segments);
+            if ($row['provider_id']==='google-fonts') {
+                $base='https://cdn.raasaad.ir/fonts/google/'.rawurlencode((string)$row['package_name']).'/'.rawurlencode((string)$row['version']).'/'.implode('/',$segments);
+            } else {
+                $base='https://cdn.raasaad.ir/'.rawurlencode((string)$row['provider_id']).'/'.rawurlencode((string)$row['package_name']).'/'.rawurlencode((string)$row['version']).'/'.implode('/',$segments);
+            }
             $data[]=[
                 'provider'=>$row['provider_id'],'name'=>$row['package_name'],'version'=>$row['version'],
                 'path'=>$row['path'],'url'=>$base,'mediaType'=>$row['media_type'],'bytes'=>(int)$row['byte_size'],
