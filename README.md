@@ -36,7 +36,7 @@ Keep important, lawfully accessible digital knowledge available during outages, 
 
 ## Current maturity
 
-**Internal prototype only; not production-ready.** The service can register sources, verify a tenant's domain through a one-time DNS TXT challenge, review source approval/pause/rejection decisions through a separately credentialed operator API with an append-only audit trail, enqueue idempotent capture requests, and hand approved jobs to separately authenticated workers through expiring leases with stale-token protection and bounded retries. It does not fetch pages, execute a worker, expose a RaaSaaD user portal, or perform website backups/restores. Do not send customer data, secrets, or real backups to this repository. Do not expose its API publicly.
+**Internal prototype only; not production-ready.** The service can register sources, verify a tenant's domain through a one-time DNS TXT challenge, review source approval/pause/rejection decisions through a separately credentialed operator API with an append-only audit trail, enqueue idempotent capture requests, and hand approved jobs to separately authenticated workers through expiring leases with stale-token protection and bounded retries. It includes a conservative public-IP classifier for a future SSRF-safe fetcher, but does not resolve or fetch pages, execute a worker, expose a RaaSaaD user portal, or perform website backups/restores. Do not send customer data, secrets, or real backups to this repository. Do not expose its API publicly.
 
 ## Development
 

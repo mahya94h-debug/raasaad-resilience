@@ -14,7 +14,7 @@
 - [x] Operator workflow for source review, pause and rejection (takedown API is included as rejection; public takedown request intake remains future work).
 - [x] Tenant-scoped DNS TXT domain ownership verification with expiring challenges.
 - [ ] Crawl policy, robots and rate-limit enforcement in the worker.
-- [ ] Safe fetcher with SSRF and redirect protections.
+- [x] Conservative IPv4/IPv6 public-address classifier for SSRF validation.\n- [ ] Safe fetcher with DNS pinning, SSRF and redirect protections.
 - [ ] WARC/WACZ-compatible capture, provenance manifest and SHA-256 integrity.
 - [x] Capture worker lease, stale-token protection and bounded retry lifecycle.\n- [ ] Object integration, deduplication and resumable byte transfer.
 - [ ] Snapshot viewer inside RaaSaaD (not GitHub).
