@@ -41,10 +41,11 @@ final class CaptureLeaseService
             $terminalize->execute(['now'=>$now,'max_attempts'=>self::MAX_ATTEMPTS]);
 
             $candidate = $this->db->prepare(
-                "SELECT c.id, c.source_id, c.path, c.attempt_count, s.host, s.tenant_id
+                "SELECT c.id, c.source_id, c.path, c.attempt_count, s.host, s.tenant_id, s.max_requests_per_minute
                  FROM resilience_captures c
                  INNER JOIN resilience_sources s ON s.id = c.source_id
                  WHERE s.status = 'active'
+                   AND (s.next_request_at IS NULL OR s.next_request_at <= :now)
                    AND (c.status = 'queued' OR (c.status = 'fetching' AND c.lease_expires_at <= :now))
                    AND c.attempt_count < :max_attempts
                  ORDER BY c.created_at ASC, c.id ASC LIMIT 1"
@@ -76,6 +77,18 @@ final class CaptureLeaseService
             if ($update->rowCount() !== 1) {
                 $this->db->rollBack();
                 return $this->response(409, ['error'=>'claim_race_retry']);
+            }
+            $interval = (int) ceil(60 / max(1, (int) $job['max_requests_per_minute']));
+            $nextAllowed = gmdate('Y-m-d\\TH:i:s\\Z', time() + $interval);
+            $reserve = $this->db->prepare(
+                "UPDATE resilience_sources SET next_request_at = :next_allowed
+                 WHERE id = :source AND status = 'active'
+                   AND (next_request_at IS NULL OR next_request_at <= :now)"
+            );
+            $reserve->execute(['next_allowed'=>$nextAllowed,'source'=>$job['source_id'],'now'=>$now]);
+            if ($reserve->rowCount() !== 1) {
+                $this->db->rollBack();
+                return $this->response(409, ['error'=>'source_rate_slot_race_retry']);
             }
             $this->db->commit();
             return $this->response(200, [

@@ -13,7 +13,7 @@
 - [x] Durable capture request records with idempotency and approved-source gate.
 - [x] Operator workflow for source review, pause and rejection (takedown API is included as rejection; public takedown request intake remains future work).
 - [x] Tenant-scoped DNS TXT domain ownership verification with expiring challenges.
-- [ ] Crawl policy, robots and rate-limit enforcement in the worker.
+- [x] Shared database-backed per-source request spacing across concurrent workers.\n- [ ] Integrate robots policy and crawl-delay into worker scheduling.
 - [x] Conservative IPv4/IPv6 public-address classifier for SSRF validation.\n- [ ] Safe fetcher with DNS pinning, SSRF and redirect protections.
 - [ ] WARC/WACZ-compatible capture, provenance manifest and SHA-256 integrity.
 - [x] Capture worker lease, stale-token protection and bounded retry lifecycle.\n- [ ] Object integration, deduplication and resumable byte transfer.

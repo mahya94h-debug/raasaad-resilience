@@ -38,7 +38,7 @@ Service, operator and worker routes use separate bearer credentials: `RESILIENCE
 
 ## Worker lease lifecycle
 
-Workers claim one active-source capture for a bounded 30–900 second lease. Only a SHA-256 hash of the random lease token is stored. Expired leases can be reclaimed, stale tokens cannot complete or fail a reclaimed job, and failures are retried up to five attempts. A source paused during a lease cannot be completed; the lease must expire or be abandoned and the source must be resumed before another claim. The worker must independently verify the final bytes and persist them to approved private storage before calling completion. The API does not perform that storage operation.
+Workers claim one active-source capture for a bounded 30–900 second lease. Claims also reserve a shared per-source request slot derived from the source's configured maximum requests per minute, so concurrent workers cannot independently exceed the source-level schedule. Only a SHA-256 hash of the random lease token is stored. Expired leases can be reclaimed, stale tokens cannot complete or fail a reclaimed job, and failures are retried up to five attempts. A source paused during a lease cannot be completed; the lease must expire or be abandoned and the source must be resumed before another claim. The worker must independently verify the final bytes and persist them to approved private storage before calling completion. The API does not perform that storage operation.
 
 ## Private content-addressed storage primitive
 
