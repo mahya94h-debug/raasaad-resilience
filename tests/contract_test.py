@@ -97,6 +97,30 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertEqual(source['maxRequestsPerMinute']['maximum'], 30)
         self.assertEqual(source['retentionDays']['maximum'], 3650)
 
+    def test_library_metadata_ingestion_is_authenticated_and_metadata_only(self):
+        operation = SPEC['paths']['/v1/library/catalog-items']['post']
+        self.assertIn('serviceBearer', operation['security'][0])
+        schema = operation['requestBody']['content']['application/json']['schema']
+        self.assertFalse(schema['additionalProperties'])
+        self.assertIn('rightsBasis', schema['required'])
+        self.assertIn('rightsEvidence', schema['required'])
+        self.assertIn('sourceUrl', schema['required'])
+        self.assertNotIn('fileBytes', schema['properties'])
+        self.assertNotIn('contentUrl', schema['properties'])
+        self.assertEqual(
+            set(schema['properties']['rightsBasis']['enum']),
+            {'public_domain', 'open_license', 'explicit_authorization'}
+        )
+
+    def test_library_review_requires_separate_operator_credential(self):
+        queue = SPEC['paths']['/v1/operator/library/review-queue']['get']
+        decision = SPEC['paths']['/v1/operator/library/catalog-items/{itemId}/decision']['post']
+        self.assertIn('operatorBearer', queue['security'][0])
+        self.assertIn('operatorBearer', decision['security'][0])
+        schema = decision['requestBody']['content']['application/json']['schema']
+        self.assertFalse(schema['additionalProperties'])
+        self.assertEqual(set(schema['properties']['action']['enum']), {'approve', 'reject'})
+
     def test_systemd_runtime_isolated_and_hardened(self):
         base = ROOT / 'deploy' / 'systemd'
         worker = (base / 'raasaad-resilience-worker.service').read_text(encoding='utf-8')
