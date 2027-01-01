@@ -28,7 +28,7 @@ php bin/ingest-cdn-queue-once.php --limit=2
 
 The systemd timer template runs at most two artifacts per minute. Each artifact is capped at 10 MiB, and the worker uses the existing SSRF-safe HTTPS fetcher, content-type allowlist, upstream SRI checks, fail-closed ClamAV scan and private SHA-256 object store. The timer is a template only; CI does not install or enable it.
 
-Install the environment file root-owned mode 0640, point it to the same persistent database used by the control plane, ensure the worker can write only to the private object/quarantine roots, and grant access to the ClamAV socket. Apply migration 016 through the reviewed migration process before installing the timer. The object root must not be web-readable; delivery must use the Nginx internal redirect.
+Install the environment file root-owned mode 0640, point it to the same persistent database used by the control plane, ensure the worker can write to the shared `/var/lib/raasaad-resilience-control` database directory and only the required private object/quarantine roots, and grant access to the ClamAV socket. Apply migration 016 through the reviewed migration process before installing the timer. The object root must not be web-readable; delivery must use the Nginx internal redirect.
 
 ## Limits and next controls
 
