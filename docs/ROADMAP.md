@@ -88,10 +88,11 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [x] Add an explicit-family Google Fonts CSS2 metadata connector that extracts safe WOFF2 URLs and unicode ranges without downloading binaries or auto-approving licenses.
 - [ ] Add an operator-keyed, checkpointed Google Fonts family catalog sync and family-level license evidence review.
 - [x] Connect exact npm tarball candidates to a durable jsDelivr metadata queue with leases, bounded retries, file manifests, sizes, SHA-256 metadata hashes and entrypoint snapshots; no bytes or rights are auto-approved.
+- [x] Convert durable jsDelivr exact-version snapshots into bounded rights-pending static-file candidates with immutable hash-change quarantine.
 - [ ] Add participating-site dependency observations, dependency-graph closure and popularity-based prioritization.
 - [x] Implement operator-only rights review queue with fail-closed license evidence, attribution, deny and revocation decisions.
 - [ ] Implement provider-specific license evidence, attribution and takedown policy records.
-- [x] Implement approval-triggered, leased and retryable cdnjs ingestion jobs with stale-lease protection, bounded attempts and rights-revocation cancellation.
+- [x] Implement approval-triggered, leased and retryable cdnjs/jsDelivr ingestion jobs with stale-lease protection, bounded attempts and rights-revocation cancellation.
 - [ ] Extend ingestion queues to npm and remaining providers with per-provider rate/storage quotas, dead-letter operations and cache-purge propagation.
 - [x] Implement rights-gated cdnjs and jsDelivr static-asset ingestion with private quarantine, ClamAV fail-closed scanning, SRI verification and SHA-256 content-addressed storage.
 - [x] Add bounded streaming npm tarball fetch and gzip/tar structural validation primitives (no extraction, no automatic downloads).
