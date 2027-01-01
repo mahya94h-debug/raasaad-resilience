@@ -24,8 +24,8 @@ function cdnArtifactAvailabilityTests(PDO $pdo): void
           license_evidence_uri,attribution_text,redistribution_status,state,media_type,byte_size,
           sha256,sri_sha256,sri_sha384,sri_sha512,object_key,retrieved_at,verified_at,
           last_seen_upstream_at,created_at,updated_at)
-         VALUES (:id,'cdnjs','','jquery','3.7.1','jquery.min.js','3.7.1',
-          'https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js','MIT',
+         VALUES (:id,'cdnjs','','cdn-availability-fixture','9.9.9','test.js','9.9.9',
+          'https://cdnjs.cloudflare.com/ajax/libs/cdn-availability-fixture/9.9.9/test.js','MIT',
           'https://opensource.org/license/mit/','Retain the upstream MIT copyright and license notice.',
           'approved','available_verified','application/javascript',:size,:sha,:sri256,:sri384,:sri512,:object,
           :now,:now,:now,:now,:now)"
@@ -39,13 +39,13 @@ function cdnArtifactAvailabilityTests(PDO $pdo): void
     $app=new App($pdo);
     $headers=['Host'=>'cdn.raasaad.ir'];
     $body=json_encode(['artifacts'=>[
-        ['provider'=>'cdnjs','package'=>'jquery','version'=>'3.7.1','path'=>'jquery.min.js'],
+        ['provider'=>'cdnjs','package'=>'cdn-availability-fixture','version'=>'9.9.9','path'=>'test.js'],
         ['provider'=>'cdnjs','package'=>'jquery','version'=>'3.7.1','path'=>'missing.js'],
     ]],JSON_THROW_ON_ERROR);
     $response=$app->handle('POST','/v1/cdn/availability',$headers,$body);
     if($response['status']!==200||$response['body']['count']!==2||
         $response['body']['data'][0]['available']!==true||
-        $response['body']['data'][0]['url']!=='https://cdn.raasaad.ir/cdnjs/jquery/3.7.1/jquery.min.js'||
+        $response['body']['data'][0]['url']!=='https://cdn.raasaad.ir/cdnjs/cdn-availability-fixture/9.9.9/test.js'||
         $response['body']['data'][0]['sri']['sha512']!=='sha512-'.base64_encode(hash('sha512',$bytes,true))||
         $response['body']['data'][1]['available']!==false||$response['body']['data'][1]['url']!==null) {
         throw new RuntimeException('cdnjs availability must return only exact locally verified artifact URLs and SRI values.');
