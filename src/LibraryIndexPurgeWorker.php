@@ -42,6 +42,9 @@ final class LibraryIndexPurgeWorker
                     continue;
                 }
                 ($this->deleteDocument)($claim['document_id']);
+                // If approval changed while the remote delete was in flight, requeue
+                // the canonical text document so the index converges back to approved state.
+                $this->requeueIfApproved($claim);
                 if ($this->finish($claim, 'done')) { $counts['deleted']++; }
                 else { $counts['retried']++; }
             } catch (Throwable $e) {
@@ -93,6 +96,48 @@ final class LibraryIndexPurgeWorker
     {
         $stmt=$this->db->prepare('SELECT attempts FROM resilience_library_index_purge_outbox WHERE id=:id');
         $stmt->execute(['id'=>$id]);return (int)$stmt->fetchColumn();
+    }
+
+    private function requeueIfApproved(array $claim): void
+    {
+        $this->db->beginTransaction();
+        try {
+            $status=$this->db->prepare('SELECT status FROM resilience_library_items WHERE id=:id');
+            $status->execute(['id'=>$claim['item_id']]);
+            if($status->fetchColumn()!=='approved'){
+                $this->db->commit();
+                return;
+            }
+            $digest=$this->db->prepare('SELECT content_sha256 FROM resilience_library_text_documents WHERE id=:id');
+            $digest->execute(['id'=>$claim['document_id']]);
+            $hash=$digest->fetchColumn();
+            if(!is_string($hash)){
+                $this->db->commit();
+                return;
+            }
+            $now=gmdate('c');
+            $insert=$this->db->prepare(
+                "INSERT INTO resilience_library_index_outbox
+                 (id,document_id,payload_sha256,status,attempts,available_at,created_at,updated_at)
+                 VALUES (:id,:document,:digest,'pending',0,:available,:created,:updated)
+                 ON CONFLICT(document_id,payload_sha256) DO UPDATE SET
+                    status='pending',attempts=0,available_at=excluded.available_at,
+                    lease_until=NULL,lease_token=NULL,lease_owner=NULL,last_error=NULL,
+                    updated_at=excluded.updated_at"
+            );
+            $insert->execute(['id'=>self::uuid(),'document'=>$claim['document_id'],'digest'=>$hash,
+                'available'=>$now,'created'=>$now,'updated'=>$now]);
+            $mark=$this->db->prepare("UPDATE resilience_library_text_documents SET index_status='pending',updated_at=:updated WHERE id=:id");
+            $mark->execute(['updated'=>$now,'id'=>$claim['document_id']]);
+            $this->db->commit();
+        }catch(Throwable $e){if($this->db->inTransaction()){$this->db->rollBack();}throw $e;}
+    }
+
+    private static function uuid(): string
+    {
+        $bytes=random_bytes(16);$bytes[6]=chr((ord($bytes[6])&0x0f)|0x40);$bytes[8]=chr((ord($bytes[8])&0x3f)|0x80);
+        $hex=bin2hex($bytes);
+        return substr($hex,0,8).'-'.substr($hex,8,4).'-'.substr($hex,12,4).'-'.substr($hex,16,4).'-'.substr($hex,20);
     }
 
     private function itemStatus(string $itemId): string
