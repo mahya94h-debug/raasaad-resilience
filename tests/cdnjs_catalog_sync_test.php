@@ -10,6 +10,15 @@ function cdnjsCatalogSyncTests(PDO $pdo): void
 {
     $pdo->exec("UPDATE resilience_cdn_providers SET enabled = 0 WHERE provider_id = 'cdnjs'");
     $responses = static function (string $path): array {
+        if ($path === '/libraries?fields=name') {
+            return ['total'=>2,'available'=>2,'results'=>[['name'=>'jquery'],['name'=>'jquery-ui']]];
+        }
+        if (str_starts_with($path, '/libraries/jquery-ui/1.0.0?')) {
+            return ['name'=>'jquery-ui','version'=>'1.0.0','files'=>['jquery-ui.js'],'sri'=>[],'license'=>'MIT'];
+        }
+        if (str_starts_with($path, '/libraries/jquery-ui?')) {
+            return ['name'=>'jquery-ui','version'=>'1.0.0','versions'=>['1.0.0'],'license'=>'MIT'];
+        }
         if (str_starts_with($path, '/libraries/jquery?')) {
             return ['name'=>'jquery','version'=>'3.7.1','versions'=>['3.7.1','3.7.0'],'license'=>'MIT'];
         }
@@ -61,4 +70,17 @@ function cdnjsCatalogSyncTests(PDO $pdo): void
         $boundRejected = true;
     }
     check($boundRejected, 'sync version batch must have a hard upper bound');
+
+    $firstBatch = $service->syncCatalogBatch(1);
+    check($firstBatch['status'] === 'ok' && $firstBatch['processed'] === 1, 'catalog worker should process a bounded first batch');
+    check($firstBatch['remaining'] === 1 && !$firstBatch['completed'] && $firstBatch['last_library'] === 'jquery', 'catalog worker should expose its resumable position');
+    $checkpoint = json_decode((string) $pdo->query("SELECT cursor FROM resilience_cdn_provider_sync_state WHERE provider_id = 'cdnjs'")->fetchColumn(), true, 8, JSON_THROW_ON_ERROR);
+    check(($checkpoint['last_name'] ?? null) === 'jquery', 'catalog worker must persist its checkpoint after each library');
+
+    $secondBatch = $service->syncCatalogBatch(1);
+    check($secondBatch['processed'] === 1 && $secondBatch['completed'] && $secondBatch['remaining'] === 0, 'catalog worker should resume and finish the remaining batch');
+    $clearedCursor = $pdo->query("SELECT cursor FROM resilience_cdn_provider_sync_state WHERE provider_id = 'cdnjs'")->fetchColumn();
+    check($clearedCursor === null, 'completed catalog sweep should clear its cursor for the next full reconciliation');
+    $catalogCount = (int) $pdo->query("SELECT COUNT(*) FROM resilience_cdn_artifacts WHERE provider_id = 'cdnjs'")->fetchColumn();
+    check($catalogCount === 4, 'catalog sweep should add the second library without duplicating existing artifacts');
 }
