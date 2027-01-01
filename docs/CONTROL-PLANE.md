@@ -5,19 +5,17 @@ This is an internal service prototype. It is not a public-facing archive and doe
 ## Requirements
 
 - PHP 8.3+
-- Composer 2
 - PDO with the SQLite driver for local development
 
 ## Local setup
 
 ```sh
-composer install
 export RESILIENCE_SERVICE_TOKEN="$(php -r 'echo bin2hex(random_bytes(32));')"
 php bin/migrate.php
 php -S 127.0.0.1:8081 -t public public/index.php
 ```
 
-The default local database is `var/resilience.sqlite`. It is created with restrictive directory permissions. For another PDO database, configure `RESILIENCE_DB_DSN`, `RESILIENCE_DB_USER` and `RESILIENCE_DB_PASSWORD`. The current checked-in schema and integration tests target SQLite; do not assume another driver is production-validated.
+No third-party PHP packages are required. The runtime uses PHP's PDO extension and a small built-in PSR-4 bootstrap. The default local database is `var/resilience.sqlite`. It is created with restrictive directory permissions. For another PDO database, configure `RESILIENCE_DB_DSN`, `RESILIENCE_DB_USER` and `RESILIENCE_DB_PASSWORD`. The current checked-in schema and integration tests target SQLite; do not assume another driver is production-validated.
 
 ## Internal endpoints
 
