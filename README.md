@@ -36,7 +36,7 @@ Keep important, lawfully accessible digital knowledge available during outages, 
 
 ## Current maturity
 
-**Internal prototype only; not production-ready.** The service can register sources, hold them for operator review, and enqueue idempotent capture requests for approved sources. It does not fetch pages, store archive objects, verify domain ownership, expose a user portal, or perform website backups/restores. Do not send customer data, secrets, or real backups to this repository. Do not expose its API publicly.
+**Internal prototype only; not production-ready.** The service can register sources, verify a tenant's domain through a one-time DNS TXT challenge, keep verified sources pending operator review, and enqueue idempotent capture requests for approved sources with tenant-scoped reads. It does not fetch pages, store archive objects, expose a RaaSaaD user portal, or perform website backups/restores. Do not send customer data, secrets, or real backups to this repository. Do not expose its API publicly.
 
 ## Development
 
