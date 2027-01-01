@@ -89,14 +89,15 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [x] Route Google Fonts WOFF2 candidates through operator rights review, the shared fail-closed ingestion queue and host-restricted local binary delivery.
 - [x] Generate local Google Fonts CSS2 stylesheets from verified local WOFF2 assets; fail closed until every face in the exact snapshot is approved, verified and present.
 - [x] Add a read-only family availability endpoint that reports per-face local state and withholds stylesheet URLs until every face is verified.
-- [ ] Add operator-keyed full Google Fonts catalog sync with checkpointed family metadata and license evidence review.
-- [ ] Add an operator-keyed, checkpointed Google Fonts family catalog sync and family-level license evidence review.
+- [ ] Add an operator-keyed, checkpointed Google Fonts family catalog sync and family-level license evidence review; this requires a managed Google Fonts Developer API key and a rights-evidence workflow.
 - [x] Connect exact npm tarball candidates to a durable jsDelivr metadata queue with leases, bounded retries, file manifests, sizes, SHA-256 metadata hashes and entrypoint snapshots; no bytes or rights are auto-approved.
-- [ ] Add participating-site dependency observations, dependency-graph closure and popularity-based prioritization.
+- [ ] Add privacy-preserving, opt-in participating-site dependency observations.
+- [ ] Add popularity-based prioritization using consented observations, provider health and storage budgets.
 - [x] Implement operator-only rights review queue with fail-closed license evidence, attribution, deny and revocation decisions.
 - [ ] Implement provider-specific license evidence, attribution and takedown policy records.
 - [x] Implement approval-triggered, leased and retryable cdnjs ingestion jobs with stale-lease protection, bounded attempts and rights-revocation cancellation.
-- [ ] Extend ingestion queues to npm/other providers with per-provider rate and storage quotas, dead-letter operations and cache-purge propagation.
+- [x] Add separate npm replication, metadata, tarball and package-file ingestion workflows with file-level operator rights review.
+- [ ] Complete per-provider rate/storage quotas, dead-letter operations and cache-purge propagation.
 - [x] Implement rights-gated cdnjs artifact ingestion with private quarantine, ClamAV fail-closed scanning, SRI verification and SHA-256 content-addressed storage.
 - [x] Add bounded streaming npm tarball fetch and gzip/tar structural validation primitives (no automatic downloads).
 - [x] Add an opt-in callback-based npm package file extraction primitive using random private quarantine files, revalidation, PAX/GNU long-name support and guaranteed temp cleanup.
