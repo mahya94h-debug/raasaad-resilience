@@ -106,8 +106,8 @@ final class CdnArtifactReviewService
             };
             $update = $this->db->prepare(
                 'UPDATE resilience_cdn_artifacts
-                 SET state=:state,redistribution_status=:rights,license_id=:license,
-                     license_evidence_uri=:evidence,attribution_text=:attribution,updated_at=:updated
+                 SET state=:state,redistribution_status=:rights,license_id=COALESCE(:license,license_id),
+                     license_evidence_uri=COALESCE(:evidence,license_evidence_uri),attribution_text=COALESCE(:attribution,attribution_text),updated_at=:updated
                  WHERE id=:id AND state=:from AND redistribution_status=:rights_from'
             );
             $update->execute([
