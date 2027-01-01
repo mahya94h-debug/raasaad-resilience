@@ -108,6 +108,15 @@ final class App
             if ($method === 'GET' && $path === '/v1/operator/sources/review-queue') {
                 return (new SourceReviewService($this->db))->queue($headers);
             }
+            if ($method === 'POST' && $path === '/v1/library/catalog-items') {
+                return (new LibraryCatalogService($this->db))->ingest($rawBody);
+            }
+            if ($method === 'GET' && $path === '/v1/operator/library/review-queue') {
+                return (new LibraryCatalogService($this->db))->reviewQueue($headers);
+            }
+            if ($method === 'POST' && preg_match('#^/v1/operator/library/catalog-items/([0-9a-f-]{36})/decision$#iD', $path, $match)) {
+                return (new LibraryCatalogService($this->db))->decide($match[1], $rawBody, $headers);
+            }
             if ($method === 'POST' && preg_match('#^/v1/operator/sources/([0-9a-f-]{36})/decision$#iD', $path, $match)) {
                 return (new SourceReviewService($this->db))->decide($match[1], $rawBody, $headers);
             }
