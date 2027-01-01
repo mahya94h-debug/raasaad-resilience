@@ -4,7 +4,7 @@ This stage converts already-fetched npm packument snapshots into **review-only**
 
 ## Candidate policy
 
-- Only packages present in the durable npm change queue with a current, non-deleted metadata snapshot are considered.
+- Only packages present in the durable npm change queue with a current, non-deleted metadata snapshot are considered. The root package name and each version manifest's package/version identity are revalidated before candidate creation.
 - At most 25 versions per package and 100 packages per invocation are considered. The latest dist-tag is considered first, followed by descending version order.
 - Only exact semantic versions, HTTPS tarball URLs on `registry.npmjs.org`, and valid SHA-256/SHA-384/SHA-512 Subresource Integrity values are accepted. SHA-1-only packages are skipped.
 - Scoped package coordinates are preserved as a namespace plus package name. No package name or source URL is accepted from a public caller.
