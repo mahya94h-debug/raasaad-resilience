@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Raasaad\\Resilience;
+namespace Raasaad\Resilience;
 
 use PDO;
 use RuntimeException;
