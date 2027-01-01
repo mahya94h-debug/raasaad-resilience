@@ -2,13 +2,11 @@
 
 declare(strict_types=1);
 
-use Raasaad\Resilience\\SourceReviewService;
 
 function operatorReviewTests(PDO $pdo, App $app, array $auth): void
 {
     putenv('RESILIENCE_OPERATOR_TOKEN=abcdef0123456789abcdef0123456789');
     $operator = ['Authorization'=>'Bearer abcdef0123456789abcdef0123456789','X-Operator-Id'=>'reviewer.test'];
-    $service = new SourceReviewService($pdo);
     $source = $app->handle('POST','/v1/sources',$auth,json_encode([
         'host'=>'review-queue.example','policyVersion'=>'2027-01','rightsBasis'=>'open_license'
     ],JSON_THROW_ON_ERROR));
