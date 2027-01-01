@@ -1,0 +1,12 @@
+[Unit]
+Description=Run bounded RaaSaaD cdnjs ingestion batches
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=60s
+RandomizedDelaySec=15s
+Persistent=true
+Unit=raasaad-resilience-cdn-queue.service
+
+[Install]
+WantedBy=timers.target
