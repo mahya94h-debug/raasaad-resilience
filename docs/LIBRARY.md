@@ -58,6 +58,12 @@ EPUB files now pass through the same trust boundary as PDFs: the catalog item mu
 
 This remains an internal service, not a public upload or serving API. Structural validation and malware scanning do not sanitize every EPUB script or external reference and do not prove redistribution rights. No EPUB content is extracted, rendered, indexed or exposed to readers by this milestone.
 
+## Bounded EPUB text extraction
+
+A bounded XHTML-to-plain-text extractor now operates directly on validated EPUB ZIP members without extracting files to disk. It revalidates the container, caps document count, per-document bytes and total extracted characters, disables network/entity resolution, requires a well-formed XHTML body, and omits active or non-reading elements such as scripts, styles, embedded objects, forms, media and SVG from the extracted text. Output retains each source member path for provenance.
+
+This produces plain text only; it is not EPUB rendering, a full sanitizer, OCR, language detection, persistent text storage, or a search index. Only files that have passed rights review, quarantine validation and malware scanning should reach this extractor in a production worker.
+
 ## Remaining library work
 
 1. Implement bounded, provider-specific Open Library and Crossref connector adapters with retry/backoff, rate limits and provenance preservation.
