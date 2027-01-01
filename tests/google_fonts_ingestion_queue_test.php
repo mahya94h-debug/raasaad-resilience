@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use Raasaad\Resilience\CdnArtifactIngestionQueueService;
+use Raasaad\Resilience\CdnArtifactIngestionService;
+use Raasaad\Resilience\ContentAddressedFilesystemStore;
+use Raasaad\Resilience\SafeHttpFetcher;
 
 function googleFontsIngestionQueueTests(PDO $pdo): void
 {
