@@ -47,7 +47,7 @@ final class PdfOcrExtractor implements PdfDocumentExtractor
                 throw new RuntimeException('OCR executable paths must be absolute and fixed.');
             }
         }
-        if(!preg_match('/^[a-z0-9_]+(?:\+[a-z0-9_]+)*$/D',$languages) ||
+        if(!preg_match('/^[a-z0-9_]+(?:\+[a-z0-9_]+)*$/D',$languages) || strlen($languages)>32 ||
             $maxPages<1 || $maxPages>200 || $maxPixels<100000 || $maxPixels>16000000 ||
             $maxImageBytes<1024 || $maxImageBytes>104857600 ||
             $maxPageCharacters<128 || $maxPageCharacters>1000000 ||
