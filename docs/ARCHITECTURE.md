@@ -39,3 +39,10 @@ RaaSaaD Search may consume approved archive/library records through an internal 
 ## Deployment strategy
 
 Start with local development and isolated staging. Production topology must use independent storage and backup locations, managed secrets, monitoring, TLS, access controls and restore drills. Do not deploy to the existing RaaSaaD production host until capacity, threat model, data residency, operational ownership and rollback plans are reviewed.
+
+
+## Implemented prototype versus target architecture
+
+The current repository implements the internal source/capture control plane, one-shot public capture worker, robots policy ingestion/refresh, pinned HTTPS fetcher, private content-addressed WARC response storage, integrity audit, WARC verifier, CDXJ index rebuild and private single-object restore drill. Hardened systemd templates are prepared but not installed.
+
+The following logical services remain target architecture rather than delivered product capabilities: open-library ingestion, owner-authorized website backup agents, malware scanning/quarantine, tenant-aware archive serving, retention/takedown workflow, full website/database recovery, independent replication and public RaaSaaD user-facing integration. No production topology or RPO/RTO has been approved.
