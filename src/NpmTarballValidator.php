@@ -122,6 +122,133 @@ final class NpmTarballValidator
         }finally{gzclose($stream);}
     }
 
+    /**
+     * Re-reads a previously validated archive and streams each regular package file
+     * to a private random quarantine file. The callback receives only a safe relative
+     * package path, temporary file path and exact byte count. No archive member path
+     * is ever used as a filesystem destination.
+     *
+     * @return array{files:int,expanded_bytes:int}
+     */
+    public function extractFiles(
+        string $path,
+        string $quarantineRoot,
+        callable $onFile,
+        ?string $expectedPackageName=null,
+        ?string $expectedVersion=null
+    ): array {
+        $this->validate($path,$expectedPackageName,$expectedVersion);
+        if($quarantineRoot==='' || !is_dir($quarantineRoot) || is_link($quarantineRoot) ||
+            !is_writable($quarantineRoot) || !is_callable($onFile)) {
+            throw new RuntimeException('npm extraction quarantine root or callback is invalid.');
+        }
+        $root=realpath($quarantineRoot);
+        if($root===false) throw new RuntimeException('npm extraction quarantine root cannot be resolved.');
+        $stream=@gzopen($path,'rb');
+        if($stream===false) throw new RuntimeException('npm tarball gzip stream cannot be reopened for extraction.');
+        $files=0;$entries=0;$headersSeen=0;$expanded=0;$names=[];
+        $pendingPath=null;$pendingSize=null;$ended=false;
+        try {
+            while(true) {
+                $header=$this->readExact($stream,512,true);
+                if($header===null) break;
+                $headersSeen++;
+                if($headersSeen>$this->maxEntries*2) throw new RuntimeException('npm extraction tar header count exceeds its limit.');
+                if($header===str_repeat("\\0",512)) {
+                    $second=$this->readExact($stream,512);
+                    if($second!==str_repeat("\\0",512)) throw new RuntimeException('npm extraction is missing the second tar end marker.');
+                    while(!gzeof($stream)) {
+                        $tail=gzread($stream,65536);
+                        if($tail===false) throw new RuntimeException('npm extraction gzip stream is corrupt.');
+                        if($tail!=='' && trim($tail,"\\0")!=='') throw new RuntimeException('npm extraction found data after the tar end marker.');
+                    }
+                    $ended=true;
+                    break;
+                }
+                $this->verifyHeaderChecksum($header);
+                $headerName=$this->field($header,0,100);
+                $prefix=$this->field($header,345,155);
+                $headerPath=$prefix!==''?$prefix.'/'.$headerName:$headerName;
+                $type=$header[156];
+                $headerSize=$this->octal($header,124,12);
+                if($type==='x' || $type==='L') {
+                    if($headerSize>65536) throw new RuntimeException('npm extraction metadata header exceeds its limit.');
+                    $payload=$this->readExact($stream,$headerSize);
+                    $this->skipBytes($stream,(512-($headerSize%512))%512);
+                    if($type==='L') {
+                        $pendingPath=rtrim($payload,"\\0\\n");
+                        if($pendingPath==='') throw new RuntimeException('npm extraction GNU long-name header is empty.');
+                    } else {
+                        $pax=$this->parsePax($payload);
+                        if(isset($pax['path'])) $pendingPath=$pax['path'];
+                        if(isset($pax['size'])) {
+                            if(strlen($pax['size'])>12 || !preg_match('/^(0|[1-9][0-9]*)$/D',$pax['size'])) {
+                                throw new RuntimeException('npm extraction PAX size is invalid.');
+                            }
+                            $pendingSize=(int)$pax['size'];
+                        }
+                    }
+                    continue;
+                }
+                if($type==='g' || $type==='K' || !in_array($type,["\\0",'0','5'],true)) {
+                    throw new RuntimeException('npm extraction rejected a link, special file or unsupported tar entry.');
+                }
+                $entryPath=$pendingPath??$headerPath;
+                $size=$pendingSize??$headerSize;
+                $pendingPath=null;$pendingSize=null;
+                $this->assertPackagePath($entryPath,$type==='5');
+                if($type==='5' && $size!==0) throw new RuntimeException('npm extraction directory entry has a non-zero size.');
+                if($size>$this->maxEntryBytes) throw new RuntimeException('npm extracted file exceeds the per-entry size limit.');
+                $key=strtolower(rtrim($entryPath,'/'));
+                if(isset($names[$key])) throw new RuntimeException('npm extraction found duplicate or case-colliding paths.');
+                $names[$key]=true;
+                $entries++;
+                if($entries>$this->maxEntries) throw new RuntimeException('npm extraction entry count exceeds its limit.');
+                $expanded+=$size;
+                if($expanded>$this->maxExpandedBytes) throw new RuntimeException('npm extraction expanded size exceeds its limit.');
+                if($type==='5') continue;
+                $relative=substr($entryPath,8);
+                if($relative==='' || strlen($relative)>1016) throw new RuntimeException('npm extraction produced an invalid relative file path.');
+                $temporary=tempnam($root,'npm-file-');
+                if($temporary===false || realpath(dirname($temporary))!==$root) {
+                    if(is_string($temporary) && is_file($temporary)) @unlink($temporary);
+                    throw new RuntimeException('npm extraction could not allocate a private quarantine file.');
+                }
+                @chmod($temporary,0600);
+                $output=@fopen($temporary,'wb');
+                if($output===false) { @unlink($temporary); throw new RuntimeException('npm extraction quarantine file cannot be opened.'); }
+                try {
+                    $remaining=$size;
+                    while($remaining>0) {
+                        $chunk=gzread($stream,min(65536,$remaining));
+                        if($chunk===false || $chunk==='') throw new RuntimeException('npm extraction encountered a truncated file member.');
+                        $offset=0;$length=strlen($chunk);
+                        while($offset<$length) {
+                            $written=fwrite($output,substr($chunk,$offset));
+                            if($written===false || $written===0) throw new RuntimeException('npm extraction could not write a quarantine chunk.');
+                            $offset+=$written;
+                        }
+                        $remaining-=$length;
+                    }
+                    if(!fflush($output) || filesize($temporary)!==$size) throw new RuntimeException('npm extraction quarantine file size mismatch.');
+                } finally {
+                    fclose($output);
+                }
+                try {
+                    $onFile($relative,$temporary,$size);
+                } finally {
+                    if(is_file($temporary) && !is_link($temporary)) @unlink($temporary);
+                }
+                $files++;
+                $this->skipBytes($stream,(512-($size%512))%512);
+            }
+            if(!$ended || $entries<1) throw new RuntimeException('npm extraction archive is incomplete.');
+            return ['files'=>$files,'expanded_bytes'=>$expanded];
+        } finally {
+            gzclose($stream);
+        }
+    }
+
     private function verifyHeaderChecksum(string $header): void
     {
         $expected=$this->octal($header,148,8);$sum=0;
