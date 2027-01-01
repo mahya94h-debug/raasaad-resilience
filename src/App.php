@@ -98,6 +98,12 @@ final class App
             if ($method === 'GET' && preg_match('#^/v1/tenants/([A-Za-z0-9_-]{1,64})/site-claims/([0-9a-f-]{36})$#iD', $path, $match)) {
                 return $this->siteClaims->get($match[1], $match[2]);
             }
+            if ($method === 'GET' && $path === '/v1/operator/sources/review-queue') {
+                return (new SourceReviewService($this->db))->queue($headers);
+            }
+            if ($method === 'POST' && preg_match('#^/v1/operator/sources/([0-9a-f-]{36})/decision$#iD', $path, $match)) {
+                return (new SourceReviewService($this->db))->decide($match[1], $rawBody, $headers);
+            }
             if ($method === 'POST' && $path === '/v1/sources') {
                 return $this->registerSource($rawBody);
             }
