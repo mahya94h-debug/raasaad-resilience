@@ -16,24 +16,29 @@ concurrency:
 
 jobs:
   repository-hygiene:
-    name: Repository hygiene
+    name: Repository hygiene and contract tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Check for committed secrets and unsafe placeholders
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check for committed secrets
         shell: bash
         run: |
           set -euo pipefail
           if git grep -n -I -E '(BEGIN (RSA|OPENSSH|EC) PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})' -- . ':!.github/workflows/ci.yml'; then
-            echo "::error::Potential secret material found in tracked files."
+            echo '::error::Potential secret material found in tracked files.'
             exit 1
           fi
-      - name: Validate required project documents
+      - name: Validate required project files
         shell: bash
         run: |
           set -euo pipefail
-          for file in README.md SECURITY.md docs/ARCHITECTURE.md docs/ROADMAP.md docs/OPERATIONS.md; do
+          for file in README.md SECURITY.md docs/ARCHITECTURE.md docs/ROADMAP.md docs/OPERATIONS.md docs/THREAT-MODEL.md api/openapi.json tests/contract_test.py; do
             test -s "$file" || { echo "::error::Missing or empty $file"; exit 1; }
           done
-          echo "Repository foundation checks passed."
+      - name: Validate API contract and security invariants
+        run: python -m unittest discover -s tests -v
