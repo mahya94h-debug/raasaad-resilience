@@ -10,8 +10,6 @@ use Throwable;
 final class RobotsPolicyRefreshService
 {
     private const MAX_DOCUMENT_BYTES = 12000;
-    private const FRESHNESS_SECONDS = 86400;
-
     /** @var callable(string,string,int):array */
     private $fetch;
 
@@ -34,11 +32,11 @@ final class RobotsPolicyRefreshService
         $query = $this->db->prepare(
             "SELECT id, host FROM resilience_sources
              WHERE status = 'active' AND robots_required = 1
-               AND (robots_checked_at IS NULL OR robots_checked_at <= :stale)
+               AND (robots_next_refresh_at IS NULL OR robots_next_refresh_at <= :now)
              ORDER BY robots_checked_at ASC, created_at ASC
              LIMIT :limit"
         );
-        $query->bindValue(':stale', $staleBefore);
+        $query->bindValue(':now', $now);
         $query->bindValue(':limit', $limit, PDO::PARAM_INT);
         $query->execute();
 
