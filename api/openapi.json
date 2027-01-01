@@ -1255,7 +1255,7 @@
         ],
         "security": [
           {
-            "BearerAuth": []
+            "operatorBearer": []
           }
         ],
         "parameters": [
@@ -1289,7 +1289,7 @@
         ],
         "security": [
           {
-            "BearerAuth": []
+            "operatorBearer": []
           }
         ],
         "parameters": [
