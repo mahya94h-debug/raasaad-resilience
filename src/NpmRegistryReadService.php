@@ -161,7 +161,7 @@ final class NpmRegistryReadService
         }
         [$namespace, $packageName] = $this->coordinate($name);
         $stmt = $this->db->prepare(
-            "SELECT id,sha256,object_key,byte_size,verified_at
+            "SELECT id,sha256,object_key,byte_size,verified_at,sri_sha256,sri_sha384,sri_sha512
              FROM resilience_cdn_artifacts
              WHERE provider_id='npm' AND namespace=:namespace AND package_name=:package
                AND version=:version AND path='package.tgz'
@@ -176,7 +176,7 @@ final class NpmRegistryReadService
         $digest = (string)$artifact['sha256'];
         $bytes = (int)$artifact['byte_size'];
         if (!preg_match('/^[a-f0-9]{64}$/D', $digest) || !hash_equals($digest, (string)$artifact['object_key']) ||
-            $bytes < 1 || !$this->store->isPresent($digest, $bytes)) {
+            $bytes < 1 || !$this->hasStrongIntegrity($artifact) || !$this->store->isPresent($digest, $bytes)) {
             $this->quarantineMissingObject($artifact);
             return $this->json(503, ['error'=>'tarball_temporarily_unavailable']);
         }
