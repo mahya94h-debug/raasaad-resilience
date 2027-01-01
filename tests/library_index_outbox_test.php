@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Raasaad\Resilience\ContentAddressedFilesystemStore;
 use Raasaad\Resilience\LibraryIndexOutboxWorker;
 use Raasaad\Resilience\LibraryIndexPurgeWorker;
+use Raasaad\Resilience\LibraryCatalogService;
 
 function libraryIndexOutboxTests(PDO $pdo): void
 {
@@ -114,6 +115,26 @@ function libraryIndexOutboxTests(PDO $pdo): void
     $docState->execute(['id'=>$success['document_id']]);
     if($racedPurge['deleted']!==1 || $indexState->fetchColumn()!=='pending' || $docState->fetchColumn()!=='pending'){
         throw new RuntimeException('Re-approval during remote deletion must requeue the canonical text for indexing.');
+    }
+
+    // Exercise the real operator decision path: rejection enqueues a purge, approval requeues text.
+    putenv('RESILIENCE_OPERATOR_TOKEN=library-purge-operator-token-0123456789');
+    $catalog=new LibraryCatalogService($pdo);
+    $operator=['Authorization'=>'Bearer library-purge-operator-token-0123456789'];
+    $pdo->prepare("UPDATE resilience_library_items SET status='pending_review' WHERE id=:id")->execute(['id'=>$item]);
+    $rejected=$catalog->decide((string)$item,json_encode(['action'=>'reject','reason'=>'Rights evidence has been withdrawn.'],JSON_THROW_ON_ERROR),$operator);
+    if($rejected['status']!==200 || $rejected['body']['status']!=='rejected'){
+        throw new RuntimeException('Operator rejection must transition the catalog item and queue purges.');
+    }
+    $pendingPurge=$pdo->prepare("SELECT COUNT(*) FROM resilience_library_index_purge_outbox WHERE item_id=:item AND status='pending'");
+    $pendingPurge->execute(['item'=>$item]);
+    if((int)$pendingPurge->fetchColumn()<1){throw new RuntimeException('Operator rejection must enqueue all retained text documents for index deletion.');}
+
+    $pdo->prepare("UPDATE resilience_library_items SET status='pending_review' WHERE id=:id")->execute(['id'=>$item]);
+    $approved=$catalog->decide((string)$item,json_encode(['action'=>'approve','reason'=>'Rights evidence has been re-verified.'],JSON_THROW_ON_ERROR),$operator);
+    $indexState->execute(['id'=>$success['document_id'],'digest'=>$success['digest']]);
+    if($approved['status']!==200 || $approved['body']['status']!=='approved' || $indexState->fetchColumn()!=='pending'){
+        throw new RuntimeException('Operator re-approval must requeue the canonical extracted text.');
     }
 }
 
