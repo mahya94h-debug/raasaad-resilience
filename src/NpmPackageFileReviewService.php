@@ -83,15 +83,17 @@ final class NpmPackageFileReviewService
             $stmt->execute(['id'=>$fileId]);
             $file=$stmt->fetch();
             if(!$file) {$this->db->rollBack();return $this->response(404,['error'=>'package_file_not_found']);}
-            if($file['state']!=='pending_rights_review'||$file['redistribution_status']!=='pending') {
+            $pending=$file['state']==='pending_rights_review'&&$file['redistribution_status']==='pending';
+            $approved=$file['state']==='available_verified'&&$file['redistribution_status']==='approved';
+            if(($action==='revoke'?!($pending||$approved):!$pending)) {
                 $this->db->rollBack();
-                return $this->response(409,['error'=>'package_file_not_pending_review']);
+                return $this->response(409,['error'=>'package_file_not_in_decision_state']);
             }
-            if($file['parent_state']!=='available_verified'||$file['parent_rights']!=='approved'||
+            if($action!=='revoke' && ($file['parent_state']!=='available_verified'||$file['parent_rights']!=='approved'||
                 (int)$file['enabled']!==1||!$file['parent_license']||!$file['parent_evidence']||
                 !preg_match('/^[a-f0-9]{64}$/D',(string)$file['sha256'])||
                 !hash_equals((string)$file['sha256'],(string)$file['object_key'])||
-                (int)$file['byte_size']<1) {
+                (int)$file['byte_size']<1||trim((string)$file['scan_engine'])===''||trim((string)$file['scan_version'])==='')) {
                 $this->db->rollBack();
                 return $this->response(409,['error'=>'parent_or_file_verification_unavailable']);
             }
