@@ -71,6 +71,9 @@ final class CdnDependencyAuditService
         }
         $items=array_values($dependencies);
         usort($items,static fn(array $a,array $b):int=>strcmp($a['provider'].'|'.$a['sourceUrl'],$b['provider'].'|'.$b['sourceUrl']));
+        $graph=(new CdnDependencyGraphService())->analyze($root,$items);
+        $items=$graph['dependencies'];
+        unset($graph['dependencies']);
         $byProvider=[];$candidateMappings=0;$requiresCheck=0;$unsupported=0;
         foreach($items as $item) {
             $byProvider[$item['provider']]=($byProvider[$item['provider']]??0)+1;
@@ -94,6 +97,7 @@ final class CdnDependencyAuditService
                 'unsupportedOrUnpinned'=>$unsupported,
             ],
             'dependencies'=>$items,
+            'graph'=>$graph,
             'networkRequests'=>0,
             'automaticRewrites'=>0,
         ];

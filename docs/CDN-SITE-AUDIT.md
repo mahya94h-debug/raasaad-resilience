@@ -26,7 +26,7 @@ The output file is created with mode 0600. Keep it private if it contains intern
 - unpkg exact npm {package}@{version}/{file} paths.
 - Google Fonts CSS2 family URLs and direct fonts.gstatic.com font URLs.
 
-GitHub CDN routes, dynamic runtime URL construction, CSS/JS dependency graphs, inline data URLs, and URLs assembled from variables are not fully resolved. The report is an inventory of URLs visible in static text, not a proof of complete dependency closure.
+GitHub CDN routes, dynamic runtime URL construction, CSS/JS dependency graphs, inline data URLs, and URLs assembled from variables are not fully resolved. The report is an inventory of URLs visible in static text, not a proof of complete dependency closure. It also builds an approximate local reachability graph from HTML entrypoints through relative HTML/CSS/JavaScript imports. Each external dependency is annotated with reachable and unreachable reference counts. Computed imports, runtime URL construction, missing local assets and dynamic imports keep closureComplete=false; do not treat a true static result as proof against server-side or runtime dependencies.
 
 ## Reading the report
 
