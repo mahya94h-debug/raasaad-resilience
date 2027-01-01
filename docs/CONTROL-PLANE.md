@@ -50,7 +50,7 @@ The configured root must be outside every web-served document root and writable 
 
 - The pinned HTTPS fetcher and one-shot capture worker are implemented. The worker is not installed or supervised in production; no systemd unit or deployment is included.
 - Source approval is intentionally an operator-controlled state transition; DNS ownership proof does not auto-approve capture. The TXT challenge is one-time, expires after 24 hours, and only its SHA-256 hash is stored.
-- Robots policy ingestion is available through a dedicated operator-authenticated endpoint. The pinned HTTPS fetcher can retrieve robots.txt safely, but automatic robots refresh and ingestion orchestration are not yet wired. Required-robots sources fail closed until an available policy is ingested; queued paths disallowed by stored rules are rejected before leasing.
+- Robots policy ingestion is available through a dedicated operator-authenticated endpoint. The pinned HTTPS fetcher and bounded scheduled refresh command can retrieve robots.txt and ingest the result with operator credentials. Required-robots sources fail closed until an available policy is ingested; queued paths disallowed by stored rules are rejected before leasing.
 - WARC 1.1 response records and private content-addressed storage are implemented. Request records, WARC indexes/CDX, malware scanning, safe object serving, retention/deletion, restore and user-facing RaaSaaD integration remain unimplemented. The DNS claim API is internal and must only be called by RaaSaaD after authenticating the user and binding tenantId to that user's immutable account ID.
 - Do not expose this service publicly or store customer backups in it.
 
