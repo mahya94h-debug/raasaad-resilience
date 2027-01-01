@@ -38,7 +38,7 @@ Service, operator and worker routes use separate bearer credentials: `RESILIENCE
 
 ## Worker lease lifecycle
 
-Workers claim one active-source capture for a bounded 30–900 second lease. Claims also reserve a shared per-source request slot derived from the source's configured maximum requests per minute, so concurrent workers cannot independently exceed the source-level schedule. Only a SHA-256 hash of the random lease token is stored. Expired leases can be reclaimed, stale tokens cannot complete or fail a reclaimed job, and failures are retried up to five attempts. A source paused during a lease cannot be completed; the lease must expire or be abandoned and the source must be resumed before another claim. The worker must independently verify the final bytes and persist them to approved private storage before calling completion. The API does not perform that storage operation.
+Workers claim one active-source capture for a bounded 30–900 second lease. Claims reserve a shared per-source request slot using the stricter of the source's configured maximum requests per minute and its stored robots crawl-delay policy (0–300 seconds), so concurrent workers cannot independently exceed the source-level schedule. The robots delay is trusted control-plane state; it is not accepted from worker claim payloads. Only a SHA-256 hash of the random lease token is stored. Expired leases can be reclaimed, stale tokens cannot complete or fail a reclaimed job, and failures are retried up to five attempts. A source paused during a lease cannot be completed; the lease must expire or be abandoned and the source must be resumed before another claim. The worker must independently verify the final bytes and persist them to approved private storage before calling completion. The API does not perform that storage operation.
 
 ## Private content-addressed storage primitive
 
@@ -50,5 +50,6 @@ The configured root must be outside every web-served document root and writable 
 
 - Worker lease/acknowledgement endpoints are implemented, but no network fetcher or running worker is included. A leased capture is still only a job record; it does not fetch or store page bytes.
 - Source approval is intentionally an operator-controlled state transition; DNS ownership proof does not auto-approve capture. The TXT challenge is one-time, expires after 24 hours, and only its SHA-256 hash is stored.
+- Robots.txt parsing is implemented and shared crawl-delay scheduling is enforced, but a trusted robots fetch/cache ingestion workflow is not yet implemented; until then the stored delay must be populated only by a trusted operator/control-plane process.
 - No user-facing RaaSaaD integration, malware scanning, WARC writer, retention worker or restore workflow exists yet. The DNS claim API is internal and must only be called by RaaSaaD after authenticating the user and binding tenantId to that user's immutable account ID.
 - Do not expose this service publicly or store customer backups in it.
