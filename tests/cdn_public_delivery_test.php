@@ -17,7 +17,6 @@ function cdnPublicDeliveryTests(PDO $pdo): void
     $object=$store->putStream($stream,1048576);
     fclose($stream);
     putenv('RESILIENCE_OBJECT_STORE_ROOT='.$objectRoot);
-    putenv('RESILIENCE_SERVICE_TOKEN=');
 
     $id='20000000-0000-4000-8000-000000000001';
     $insert=$pdo->prepare(
