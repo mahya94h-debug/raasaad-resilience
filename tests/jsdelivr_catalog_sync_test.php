@@ -33,7 +33,7 @@ function jsdelivrCatalogSyncTests(PDO $pdo): void
             'fetched'=>$now,'created'=>$now,'updated'=>$now]);
     }
 
-    $npmArtifacts=[];
+    $npmArtifacts=[];$artifactCounter=0;
     $insertNpmArtifact=$pdo->prepare(
         "INSERT INTO resilience_cdn_artifacts
          (id,provider_id,namespace,package_name,version,path,immutable_ref,source_uri,redistribution_status,state,created_at,updated_at)
@@ -61,11 +61,11 @@ function jsdelivrCatalogSyncTests(PDO $pdo): void
                             'css'=>['file'=>'/dist/style.css','guessed'=>false]]];
     };
     $createPackageSnapshots=function(string $name,array $versions,bool $changed=false)use(
-        $pdo,$now,$insertNpmArtifact,$insertMetadata,$insertQueue,$makeSnapshot,&$npmArtifacts
+        $pdo,$now,$insertNpmArtifact,$insertMetadata,$insertQueue,$makeSnapshot,&$npmArtifacts,&$artifactCounter
     ):void{
         if(str_starts_with($name,'@')){[$namespace,$packageName]=explode('/',$name,2);}else{$namespace='';$packageName=$name;}
         foreach($versions as $version){
-            $id=sprintf('80000000-0000-4000-8000-%012d',count($npmArtifacts)+1);
+            $id=sprintf('80000000-0000-4000-8000-%012d',++$artifactCounter);
             $tarball='https://registry.npmjs.org/'.($namespace!==''?rawurlencode($namespace.'/'.$packageName):$packageName).'/-/'.$packageName.'-'.$version.'.tgz';
             $insertNpmArtifact->execute(['id'=>$id,'namespace'=>$namespace,'name'=>$packageName,'version'=>$version,
                 'source'=>$tarball,'created'=>$now,'updated'=>$now]);
