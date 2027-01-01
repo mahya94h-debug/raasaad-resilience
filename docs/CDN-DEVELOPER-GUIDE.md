@@ -22,6 +22,9 @@ registry=https://cdn.raasaad.ir/npm/
 
 <!-- jsDelivr npm asset: exact version and file -->
 <script src="https://cdn.raasaad.ir/jsdelivr/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
+
+<!-- jsDelivr npm asset: exact version and file -->
+<script src="https://cdn.raasaad.ir/jsdelivr/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
 ```
 
 Always copy the exact URL and SRI value from the live RaaSaaD catalog. The examples above must not be copied as-is unless those exact artifacts appear as verified in the catalog.
