@@ -58,7 +58,7 @@ final class JsdelivrCatalogConnector
         }
         $files = [];
         $visited = 0;
-        $this->flattenFiles($payload['files'],'',$files,$visited);
+        $this->flattenFiles($payload['files'],'',$files,$visited,0);
         $default = $payload['default'] ?? null;
         if ($default !== null && (!is_string($default) || !$this->validFilePath(ltrim($default,'/')))) {
             $default = null;
@@ -113,37 +113,53 @@ final class JsdelivrCatalogConnector
     }
 
     /** @param list<array{path:string,hash:string,size:int}> $files */
-    private function flattenFiles(array $nodes, string $prefix, array &$files, int &$visited): void
+    private function flattenFiles(array $nodes,string $prefix,array &$files,int &$visited,int $depth): void
     {
+        if ($depth>32) {
+            throw new RuntimeException('jsDelivr package tree exceeded the maximum nesting depth.');
+        }
         foreach ($nodes as $node) {
             $visited++;
-            if ($visited > self::MAX_TREE_NODES || !is_array($node) || !is_string($node['name'] ?? null)) {
+            if ($visited>self::MAX_TREE_NODES || !is_array($node) || !is_string($node['name']??null)) {
                 throw new RuntimeException('jsDelivr file tree exceeded its structural limit or contained an invalid node.');
             }
-            $name = $node['name'];
-            if ($name === '' || str_contains($name,'/') || str_contains($name,'\\') ||
-                $name === '.' || $name === '..' || preg_match('/[\\x00-\\x1F\\x7F]/',$name)) {
+            $name=$node['name'];
+            if (($node['type']??null)===null && isset($node['hash'],$node['size'])) {
+                $flatPath=ltrim($name,'/');
+                $this->appendFile($flatPath,$node,$files);
+                continue;
+            }
+            if ($name==='' || str_contains($name,'/') || str_contains($name,'\\') ||
+                $name==='.' || $name==='..' || preg_match('/[\\x00-\\x1F\\x7F]/',$name)) {
                 throw new RuntimeException('jsDelivr returned an unsafe file tree entry.');
             }
-            $path = $prefix === '' ? $name : $prefix . '/' . $name;
-            if (($node['type'] ?? null) === 'directory') {
-                if (!is_array($node['files'] ?? null)) {
+            $path=$prefix===''?$name:$prefix.'/'.$name;
+            if (($node['type']??null)==='directory') {
+                if (!is_array($node['files']??null)) {
                     throw new RuntimeException('jsDelivr directory entry has no file list.');
                 }
-                $this->flattenFiles($node['files'],$path,$files,$visited);
+                $this->flattenFiles($node['files'],$path,$files,$visited,$depth+1);
                 continue;
             }
-            if (($node['type'] ?? null) !== 'file' || !$this->validFilePath($path) ||
-                !is_string($node['hash'] ?? null) || !is_int($node['size'] ?? null) ||
-                $node['size'] < 0 || $node['size'] > 157286400) {
+            if (($node['type']??null)!=='file') {
                 continue;
             }
-            $hash = base64_decode($node['hash'],true);
-            if ($hash === false || strlen($hash) !== 32) {
-                continue;
-            }
-            $files[] = ['path'=>$path,'hash'=>$node['hash'],'size'=>$node['size']];
+            $this->appendFile($path,$node,$files);
         }
+    }
+
+    /** @param list<array{path:string,hash:string,size:int}> $files */
+    private function appendFile(string $path,array $node,array &$files): void
+    {
+        if (!$this->validFilePath($path) || !is_string($node['hash']??null) ||
+            !is_int($node['size']??null) || $node['size']<0 || $node['size']>157286400) {
+            return;
+        }
+        $hash=base64_decode($node['hash'],true);
+        if ($hash===false || strlen($hash)!==32) {
+            return;
+        }
+        $files[]=['path'=>$path,'hash'=>$node['hash'],'size'=>$node['size']];
     }
 
     private function packagePath(string $package): string
