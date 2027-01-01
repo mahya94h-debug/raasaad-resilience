@@ -16,7 +16,7 @@ function sourceRateSlotTests(PDO $pdo, App $app, array $serviceAuth): void
     ],JSON_THROW_ON_ERROR));
     check($source['status'] === 201, 'rate slot source should be registered');
     $sourceId = $source['body']['id'];
-    $pdo->prepare("UPDATE resilience_sources SET status = 'active', robots_crawl_delay_seconds = 3 WHERE id = ?")->execute([$sourceId]);
+    $pdo->prepare("UPDATE resilience_sources SET status = 'active', robots_policy_status = 'available', robots_crawl_delay_seconds = 3 WHERE id = ?")->execute([$sourceId]);
 
     $first = $app->handle('POST','/v1/captures',$serviceAuth,json_encode([
         'sourceId'=>$sourceId,'path'=>'/one','idempotencyKey'=>'rate-slot-test-key-0001',
