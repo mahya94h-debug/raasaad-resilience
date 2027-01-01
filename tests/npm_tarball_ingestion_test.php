@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Raasaad\\Resilience\\ContentAddressedFilesystemStore;
-use Raasaad\\Resilience\\NpmTarballIngestionService;
-use Raasaad\\Resilience\\NpmTarballValidator;
-use Raasaad\\Resilience\\SafeHttpStreamFetcher;
+use Raasaad\Resilience\ContentAddressedFilesystemStore;
+use Raasaad\Resilience\NpmTarballIngestionService;
+use Raasaad\Resilience\NpmTarballValidator;
+use Raasaad\Resilience\SafeHttpStreamFetcher;
 
 function npmTarballIngestionTests(PDO $pdo): void
 {
