@@ -35,6 +35,17 @@ final class CdnArtifactIngestionQueueService
         $now = gmdate('c');
         $this->db->prepare(
             "UPDATE resilience_cdn_ingestion_jobs
+             SET status='cancelled',lease_until=NULL,lease_token=NULL,lease_owner=NULL,
+                 last_error_code='artifact_no_longer_eligible',updated_at=:updated
+             WHERE status='processing' AND lease_until<=:now AND EXISTS (
+                 SELECT 1 FROM resilience_cdn_artifacts a
+                 WHERE a.id=resilience_cdn_ingestion_jobs.artifact_id
+                   AND (a.state!='eligible_pending_ingestion' OR a.redistribution_status!='approved')
+             )"
+        )->execute(['updated'=>$now,'now'=>$now]);
+
+        $this->db->prepare(
+            "UPDATE resilience_cdn_ingestion_jobs
              SET status='failed',lease_until=NULL,lease_token=NULL,lease_owner=NULL,
                  last_error_code='lease_expired_max_attempts',updated_at=:updated
              WHERE status='processing' AND lease_until<=:now AND attempts>=:max_attempts"
@@ -58,7 +69,7 @@ final class CdnArtifactIngestionQueueService
                  FROM resilience_cdn_ingestion_jobs j
                  JOIN resilience_cdn_artifacts a ON a.id=j.artifact_id
                  JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id
-                 WHERE a.provider_id='cdnjs' AND a.state='eligible_pending_ingestion'
+                 WHERE a.provider_id IN ('cdnjs','jsdelivr') AND a.state='eligible_pending_ingestion'
                    AND a.redistribution_status='approved' AND a.license_evidence_uri IS NOT NULL
                    AND p.enabled=1 AND j.attempts<:max_attempts
                    AND ((j.status='pending' AND j.available_at<=:now)
