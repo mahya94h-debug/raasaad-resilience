@@ -16,6 +16,7 @@ This worker connects the existing npm replication/packument/candidate pipeline t
 - Each package version uses at most two API requests: flat file metadata and npm entrypoints.
 - The API response cap is 10 MiB; npm file-list metadata is limited to 100 MiB declared package size and 20,000 files by the connector.
 - A five-minute lease prevents concurrent duplicate processing. Expired leases can be reclaimed; transient failures use exponential backoff and stop after five attempts.
+- The queue applies backpressure at 5,000 pending/processing jobs. Normalized metadata snapshots have a 1 GiB aggregate storage ceiling; reaching it stops new snapshots rather than allowing database growth without bounds.
 - API 403/404 responses are marked unsupported and are not retried. Other transport/server failures are retried.
 - The supplied timer template runs every ten minutes with a five-package batch, staying far below the provider's sustained 100 requests/minute coordination threshold.
 - Both npm and jsDelivr provider flags must be enabled. Both remain disabled by default.
