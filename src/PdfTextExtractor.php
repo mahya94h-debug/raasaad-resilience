@@ -92,7 +92,7 @@ final class PdfTextExtractor
             throw new RuntimeException('PDF parser output is not valid UTF-8.');
         }
         $pages=explode("\f",$raw);
-        if(count($pages)>$this->maxPages+1 && trim((string)end($pages))==='') {
+        if($pages!==[] && trim((string)end($pages))==='') {
             array_pop($pages);
         }
         if(count($pages)>$this->maxPages) {
@@ -157,7 +157,7 @@ final class PdfTextExtractor
         }
         stream_set_blocking($pipes[1],false);
         stream_set_blocking($pipes[2],false);
-        $stdout='';$stderr='';$deadline=microtime(true)+$this->wallSeconds;$timedOut=false;$oversized=false;
+        $stdout='';$stderr='';$deadline=microtime(true)+$this->wallSeconds;$timedOut=false;$oversized=false;$exitCode=null;
         try {
             while(true) {
                 if(microtime(true)>$deadline) {
@@ -181,14 +181,18 @@ final class PdfTextExtractor
                     }
                 }
                 $status=proc_get_status($process);
-                if(!$status['running'] && feof($pipes[1]) && feof($pipes[2])){break;}
+                if(!$status['running']) {
+                    if(is_int($status['exitcode']) && $status['exitcode']>=0){$exitCode=$status['exitcode'];}
+                    if(feof($pipes[1]) && feof($pipes[2])){break;}
+                }
             }
         } finally {
             foreach($pipes as $pipe){if(is_resource($pipe)){fclose($pipe);}}
         }
-        $exit=proc_close($process);
+        $closedExit=proc_close($process);
         if($timedOut){throw new RuntimeException('PDF parser exceeded wall-clock timeout.');}
         if($oversized){throw new RuntimeException('PDF parser exceeded stdout byte ceiling.');}
+        $exit=$exitCode ?? $closedExit;
         return ['stdout'=>$stdout,'stderr'=>$stderr,'exit_code'=>$exit];
     }
 
