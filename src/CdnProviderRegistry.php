@@ -55,6 +55,13 @@ final class CdnProviderRegistry
             return false;
         }
         $path = (string) ($parts['path'] ?? '');
-        return $path !== '' && !str_contains($path, '\\') && App::validRelativePath($path);
+        if ($path === '' || str_contains($path, '\\')) {
+            return false;
+        }
+        if ($providerId === 'npm') {
+            return !preg_match('/%(?!2f)/i', $path) &&
+                App::validRelativePath(str_ireplace('%2f', '/', $path));
+        }
+        return App::validRelativePath($path);
     }
 }
