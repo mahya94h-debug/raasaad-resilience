@@ -28,6 +28,7 @@ final class PublicAddressPolicy
 
     private const IPV6_DENY = [
         '2001::/23',
+        '2001:db8::/32',
         '2002::/16',
         '3fff::/20',
         '5f00::/16',
