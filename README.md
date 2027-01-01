@@ -11,7 +11,7 @@ Keep important, lawfully accessible digital knowledge available during outages, 
 ## Product areas
 
 - **Web Archive:** versioned snapshots of publicly accessible pages, with source, timestamp, policy and provenance.
-- **Digital Library:** discovery and indexing of openly licensed, public-domain, or explicitly authorized books and documents.
+- **Digital Library:** discovery and indexing of openly licensed, public-domain, or explicitly authorized books and documents. The initial metadata-only intake and rights-review foundation is implemented; provider synchronization and file ingestion remain future work.
 - **Website Backup:** opt-in, authenticated backups for site owners; encrypted in transit and at rest.
 - **Recovery:** documented, tested restoration workflows for participating sites.
 - **Distribution:** resilient delivery of approved public material from multiple independent storage locations.
@@ -40,7 +40,7 @@ Keep important, lawfully accessible digital knowledge available during outages, 
 
 **Internal prototype only; not production-ready.** Implemented capabilities include authenticated source registration and operator review, tenant DNS ownership challenges, idempotent capture jobs and bounded worker leases, shared per-source rate scheduling with robots policy enforcement, a DNS-pinned HTTPS fetcher, a one-shot capture worker, WARC 1.1 response records, private SHA-256 content-addressed storage, read-only integrity audit, strict WARC verification, rebuildable private CDXJ indexing, scheduled robots refresh templates and a private single-object restore drill.
 
-The systemd units are prepared but not installed or running in production. The repository does not yet provide a customer portal inside RaaSaaD, safe archive-serving endpoints, malware scanning/quarantine, retention and takedown lifecycle, encrypted tenant backups, full website/database restore, independent replicas, offline recovery bundles or a production deployment. Do not send customer data, secrets, or real backups to this prototype. Do not expose its API or object store publicly.
+The systemd units are prepared but not installed or running in production. The repository does not yet provide provider-scheduled digital-library synchronization, binary book ingestion, malware scanning/quarantine, a customer portal inside RaaSaaD, safe archive/library serving endpoints, retention and takedown lifecycle, encrypted tenant backups, full website/database restore, independent replicas, offline recovery bundles or a production deployment. Do not send customer data, secrets, or real backups to this prototype. Do not expose its API or object store publicly.
 
 ## Development
 
