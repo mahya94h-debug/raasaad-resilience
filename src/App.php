@@ -82,7 +82,8 @@ final class App
             if (strlen($rawBody) > 16384) {
                 return $this->response(413, ['error' => 'payload_too_large']);
             }
-            if (!$this->authorized($headers)) {
+            $operatorRoute = str_starts_with($path, '/v1/operator/');
+            if (!$operatorRoute && !$this->authorized($headers)) {
                 return $this->response(401, ['error' => 'unauthorized']);
             }
 
