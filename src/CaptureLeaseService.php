@@ -45,6 +45,7 @@ final class CaptureLeaseService
                  FROM resilience_captures c
                  INNER JOIN resilience_sources s ON s.id = c.source_id
                  WHERE s.status = 'active'
+                   AND (s.robots_required = 0 OR s.robots_policy_status = 'available')
                    AND (s.next_request_at IS NULL OR s.next_request_at <= :now)
                    AND (c.status = 'queued' OR (c.status = 'fetching' AND c.lease_expires_at <= :now))
                    AND c.attempt_count < :max_attempts
