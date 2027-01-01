@@ -1,0 +1,40 @@
+import json
+import pathlib
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SPEC = json.loads((ROOT / 'api/openapi.json').read_text(encoding='utf-8'))
+
+class ArchiveContractTests(unittest.TestCase):
+    def test_openapi_version_and_paths(self):
+        self.assertEqual(SPEC['openapi'], '3.1.0')
+        self.assertIn('/v1/sources', SPEC['paths'])
+        self.assertIn('/v1/captures', SPEC['paths'])
+        self.assertIn('/health/ready', SPEC['paths'])
+
+    def test_mutations_require_service_auth(self):
+        for path in ('/v1/sources', '/v1/captures'):
+            operation = SPEC['paths'][path]['post']
+            self.assertTrue(operation.get('security'))
+            self.assertIn('serviceBearer', operation['security'][0])
+
+    def test_capture_rejects_arbitrary_absolute_urls(self):
+        schema = SPEC['components']['schemas']['CaptureCreate']
+        self.assertNotIn('url', schema['properties'])
+        self.assertIn('sourceId', schema['required'])
+        self.assertIn('path', schema['required'])
+        self.assertFalse(schema['additionalProperties'])
+
+    def test_source_requires_rights_and_policy(self):
+        schema = SPEC['components']['schemas']['SourceCreate']
+        self.assertIn('rightsBasis', schema['required'])
+        self.assertIn('policyVersion', schema['required'])
+        self.assertEqual(set(schema['properties']['rightsBasis']['enum']), {'public_access_policy', 'open_license', 'explicit_authorization'})
+
+    def test_limits_are_bounded(self):
+        source = SPEC['components']['schemas']['SourceCreate']['properties']
+        self.assertEqual(source['maxRequestsPerMinute']['maximum'], 30)
+        self.assertEqual(source['retentionDays']['maximum'], 3650)
+
+if __name__ == '__main__':
+    unittest.main()
