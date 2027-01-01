@@ -36,7 +36,7 @@ final class CdnCatalogReadService
         }
         $where="a.provider_id IN ('cdnjs','npm','jsdelivr')
             AND a.state='available_verified' AND a.redistribution_status='approved'
-            AND instr(lower(a.package_name),lower(:term))>0";
+            AND instr(lower(a.namespace||'/'||a.package_name),lower(:term))>0";
         $params=['term'=>$term];
         if ($provider!=='') { $where.=' AND a.provider_id=:provider'; $params['provider']=$provider; }
         $from=' FROM resilience_cdn_artifacts a
