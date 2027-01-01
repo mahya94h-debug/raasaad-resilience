@@ -27,7 +27,8 @@ final class NpmLockfileMigrationService
             }
             $resolved = $record['resolved'] ?? null;
             if ($resolved !== null && (!is_string($resolved) || !$this->isNpmRegistryUrl($resolved))) {
-                $external[] = ['path'=>$path,'resolved'=>is_string($resolved)?$resolved:null];
+                $externalParts = is_string($resolved) ? parse_url($resolved) : false;
+                $external[] = ['path'=>$path,'resolvedHost'=>is_array($externalParts)?(string)($externalParts['host']??''):'unresolved'];
                 continue;
             }
             $name = is_string($record['name'] ?? null) ? $record['name'] : $this->inferPackageName((string)$path);
