@@ -107,6 +107,11 @@ final class CdnArtifactIngestionService
             throw new RuntimeException('CDN artifact content type is not permitted.');
         }
 
+        if ($artifact['provider_id']==='google-fonts' && $extension==='woff2' && substr($body,0,4)!=='wOF2') {
+            $this->quarantineDecision($artifact,'font_magic_mismatch','Google Fonts WOFF2 payload did not contain the required wOF2 signature.');
+            throw new RuntimeException('Google Fonts WOFF2 signature is invalid.');
+        }
+
         $sri256='sha256-'.base64_encode(hash('sha256',$body,true));
         $sri384='sha384-'.base64_encode(hash('sha384',$body,true));
         $sri512='sha512-'.base64_encode(hash('sha512',$body,true));
