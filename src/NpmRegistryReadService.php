@@ -312,7 +312,7 @@ final class NpmRegistryReadService
         if ($integrity === null || trim($integrity) === '') {
             return true;
         }
-        if (strlen($integrity) > 2048 || preg_match('/[\\x00-\\x20\\x7F]/',$integrity)) {
+        if (strlen($integrity) > 2048 || preg_match('/[\\x00-\\x08\\x0B-\\x1F\\x7F]/',$integrity)) {
             return false;
         }
         $local = [
@@ -325,13 +325,15 @@ final class NpmRegistryReadService
             if (!preg_match('/^(sha1|sha256|sha384|sha512)-([A-Za-z0-9+\\/]+={0,2})$/D',$token,$match)) {
                 return false;
             }
+            $raw = base64_decode($match[2],true);
+            $length = ['sha1'=>20,'sha256'=>32,'sha384'=>48,'sha512'=>64][$match[1]];
+            if ($raw === false || strlen($raw) !== $length) {
+                return false;
+            }
             if ($match[1] === 'sha1') {
                 continue;
             }
-            $raw = base64_decode($match[2],true);
-            $length = ['sha256'=>32,'sha384'=>48,'sha512'=>64][$match[1]];
-            if ($raw === false || strlen($raw) !== $length ||
-                !is_string($local[$match[1]]) || !hash_equals($local[$match[1]],$token)) {
+            if (!is_string($local[$match[1]]) || !hash_equals($local[$match[1]],$token)) {
                 return false;
             }
             $foundStrong = true;
