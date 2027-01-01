@@ -38,4 +38,10 @@ Limits:
 
 Every extracted file is stored privately by SHA-256 with computed SHA-256/SHA-384/SHA-512 SRI and scanner provenance. Each row begins in pending_rights_review with redistribution_status pending. Parent package license approval is not automatically inherited as file-level redistribution permission; operators must review file-level notices and third-party assets separately.
 
-This stage does not create public URLs, does not alter the npm registry packument, does not publish static files and does not provide jsDelivr-compatible file routes. Those require a separate file-level review and delivery stage. If a parent package is revoked or its evidence/policy changes during extraction, pending file candidates are quarantined or kept unavailable.
+File-level rights review is now available through operator-only routes:
+
+- `GET /v1/operator/npm/package-files/review-queue?limit=100` lists candidates only while the parent tarball remains verified, rights-approved and the npm provider is enabled.
+- `POST /v1/operator/npm/package-files/{fileId}/decision` accepts `approve`, `deny` or `revoke`. Approval requires an independently reviewed SPDX-listed license, an HTTPS evidence URL on an approved licensing host and attribution text. Parent-package approval is not inherited.
+- Every decision is audited against the parent artifact with the exact file ID, path, digest and resulting rights state. Already approved files can be revoked and quarantined.
+
+The review stage still does not create public URLs, alter the npm registry packument or publish static files. Immutable jsDelivr-compatible delivery remains a separate stage and must verify the parent, file-level approval, private object digest and provider enablement on every request. If a parent package is revoked or its evidence/policy changes during extraction, pending file candidates are quarantined or kept unavailable.
