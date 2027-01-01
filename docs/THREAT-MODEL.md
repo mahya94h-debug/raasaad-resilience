@@ -15,7 +15,7 @@ The first MVP captures only public pages from explicitly registered and approved
 
 | Threat | Required control before production |
 |---|---|
-| SSRF, DNS rebinding, redirect to private networks | Classify every A/AAAA answer with the public-address policy; pin a validated address to the socket while preserving TLS SNI; revalidate every redirect and connection target; restrict egress at network layer. The classifier alone is not a fetcher or DNS-rebinding defense. |
+| SSRF, DNS rebinding, redirect to private networks | Classify every A/AAAA answer with the public-address policy; pin a validated address to the socket while preserving TLS SNI; revalidate every same-origin redirect and connection target; disable proxies and automatic redirects; bound time and response size; restrict egress at network layer. The safe client is implemented, but network egress isolation remains mandatory. |
 | Arbitrary URL abuse | API accepts a registered source ID plus a relative path, never a caller-supplied absolute URL. Resolve the final URL from the approved source record. |
 | Robots/policy bypass | Fetch robots policy, enforce source-specific rate and path rules, record policy version and decision. |
 | Credential theft/replay | Opaque scoped service credentials, rotation, short-lived worker leases, TLS, constant-time verification and audit. |

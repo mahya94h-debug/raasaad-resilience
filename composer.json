@@ -5,7 +5,8 @@
   "require": {
     "php": "^8.3",
     "ext_pdo": "*",
-    "ext_json": "*"
+    "ext_json": "*",
+    "ext_curl": "*"
   },
   "autoload": {
     "psr-4": {

@@ -12,6 +12,16 @@ This module classifies literal IPv4 and IPv6 addresses before a future fetch wor
 
 ## Mandatory integration requirements
 
-This is a pure address classifier, not an SSRF-safe HTTP client or DNS resolver. A fetcher must resolve the hostname immediately before connection, validate every A and AAAA answer with this policy, pin the selected validated address to the actual socket connection, preserve the original hostname for TLS SNI and certificate verification, and repeat validation for every redirect and every new connection. It must also block metadata destinations at the network egress layer. DNS validation followed by a second independent lookup at connect time is vulnerable to rebinding and is not sufficient.
+The `SafeHttpFetcher` implements the application-layer connection path: it resolves A and AAAA records immediately before each request, rejects the entire answer set if any address is non-public, pins one validated address using cURL `CURLOPT_RESOLVE`, and retains the original hostname for TLS SNI and certificate verification. Redirects are manual, limited to five and restricted to the same HTTPS origin; each hop is resolved and pinned again. Proxies and automatic redirects are disabled, response bodies are bounded, and response headers are capped. This does not replace network egress controls: isolate workers and block metadata/private destinations at the firewall as a second independent layer.
 
 Keep this policy conservative and review it against the current IANA IPv4 and IPv6 special-purpose registries before production use.
+
+
+## Fetcher limits
+
+- HTTPS on port 443 only; registered host plus validated relative path only.
+- Same-origin redirects only, maximum five hops; cross-origin and downgrade redirects are rejected.
+- DNS answer sets are capped at 32 addresses and every A/AAAA address must pass the public-address classifier.
+- The selected address is pinned to the socket for each request while TLS verification remains bound to the source hostname.
+- Connect timeout: 5 seconds; total request timeout: 20 seconds; response body limit: 10 MiB by default; response headers: 32 KiB.
+- No environment proxy, automatic redirect, cookies or caller-provided absolute URL.
