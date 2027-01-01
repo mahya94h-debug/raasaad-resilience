@@ -52,7 +52,7 @@ final class GoogleFontsDiscoveryService
                 }
                 $version=$match[1];
                 $filename=$match[2];
-                if(strlen($filename)>240) throw new RuntimeException('Google Fonts WOFF2 filename exceeds the artifact coordinate limit.');
+                if(strlen($filename)+strlen($version)+1>240) throw new RuntimeException('Google Fonts immutable reference exceeds the artifact coordinate limit.');
                 $id=$this->uuid();
                 $insert=$this->db->prepare(
                     "INSERT OR IGNORE INTO resilience_cdn_artifacts
