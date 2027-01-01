@@ -11,8 +11,36 @@ final class CdnjsCatalogConnector
 {
     private const API_HOST = 'api.cdnjs.com';
     private const MAX_RESPONSE_BYTES = 2097152;
+    private const MAX_CATALOG_RESPONSE_BYTES = 10485760;
 
     public function __construct(private SafeHttpFetcher $fetcher) {}
+
+    /** @return array{total:int,available:int,names:list<string>} */
+    public function listLibraries(): array
+    {
+        // The official endpoint documents a complete browse response, not offset pagination.
+        // Fetch one bounded catalog snapshot and checkpoint our deterministic local traversal.
+        $data = $this->fetchJson('/libraries?fields=name', self::MAX_CATALOG_RESPONSE_BYTES);
+        if (!isset($data['results']) || !is_array($data['results']) || !array_is_list($data['results'])) {
+            throw new RuntimeException('cdnjs catalog response has an invalid results collection.');
+        }
+        $names = [];
+        foreach ($data['results'] as $entry) {
+            if (!is_array($entry) || !isset($entry['name']) || !is_string($entry['name']) ||
+                !$this->validLibraryName($entry['name'])) {
+                throw new RuntimeException('cdnjs catalog contains an invalid library entry.');
+            }
+            $names[$entry['name']] = true;
+        }
+        $names = array_keys($names);
+        sort($names, SORT_STRING);
+        $total = $data['total'] ?? count($names);
+        $available = $data['available'] ?? $total;
+        if (!is_int($total) || !is_int($available) || $total !== count($names) || $available !== $total) {
+            throw new RuntimeException('cdnjs catalog response is incomplete or has inconsistent result counts.');
+        }
+        return ['total'=>$total,'available'=>$available,'names'=>$names];
+    }
 
     /** @return array{total:int,available:int,results:list<array{name:string,latest_url:?string,version:?string,description:?string}>} */
     public function searchLibraries(string $query, int $limit = 50): array
@@ -122,9 +150,9 @@ final class CdnjsCatalogConnector
         return ['name'=>$name,'version'=>$version,'files'=>$files,'license'=>$data['license'] ?? null];
     }
 
-    private function fetchJson(string $path): array
+    private function fetchJson(string $path, int $maxBytes = self::MAX_RESPONSE_BYTES): array
     {
-        $response = $this->fetcher->fetch(self::API_HOST, $path, self::MAX_RESPONSE_BYTES);
+        $response = $this->fetcher->fetch(self::API_HOST, $path, $maxBytes);
         if ($response['status'] !== 200) {
             throw new RuntimeException('cdnjs API returned a non-success status.');
         }

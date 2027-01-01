@@ -100,3 +100,24 @@ systemctl list-timers 'raasaad-resilience-*'
 - The OCR fallback is a separate manual stage. Install `poppler-utils`, `util-linux`, `tesseract-ocr`, `tesseract-ocr-fas` and `tesseract-ocr-eng` (plus any separately reviewed language packs) before invoking `systemctl start 'raasaad-resilience-pdf-ocr@FILE_UUID.service'`. Review the matching journal. Language packs must be preinstalled; the service has no network access and never downloads models. Do not pass unreviewed IDs or upload arbitrary PDFs directly to either service.
 
 The worker and operator units have network access by design. The auditor, indexer and restorer have only AF_UNIX and are not able to open network sockets. The restorer can write only to the private restore staging directory. No public object-serving endpoint is provided by this package.
+
+
+## cdnjs catalog crawler (metadata only)
+
+The checkpointed catalog crawler is a separate, disabled-by-default unit. It shares the control-plane database; it must not point at a new empty database.
+
+1. Apply migration 016 through the reviewed database migration process before starting the service.
+2. Provision a dedicated database identity for `raasaad-resilience-worker`. Grant only the required CDN provider, sync-state, artifact and audit table permissions; do not reuse the operator token or a database superuser.
+3. Install and edit `deploy/env/cdn-catalog.env.example` as `/etc/raasaad-resilience/cdn-catalog.env`, root-owned and mode 0640, using the exact same DSN/database as the control-plane API.
+4. Explicitly enable the `cdnjs` provider row only after reviewing provider policy. This permits metadata discovery only; redistribution remains pending and no assets are published.
+5. Copy `raasaad-resilience-cdn-catalog.service` and `raasaad-resilience-cdn-catalog.timer` into `/etc/systemd/system`, run `systemd-analyze verify`, then reload systemd.
+6. Run one bounded staging batch manually and inspect the JSON checkpoint/result and audit rows before enabling the timer.
+
+```sh
+php /opt/raasaad-resilience/current/bin/sync-cdnjs-catalog-once.php --limit=2
+systemctl enable --now raasaad-resilience-cdn-catalog.timer
+systemctl list-timers raasaad-resilience-cdn-catalog.timer
+journalctl -u raasaad-resilience-cdn-catalog.service
+```
+
+The five-minute timer and batch limit of ten are starting defaults, not a production capacity claim. Tune them only from observed provider/API latency, database load and storage/operations metrics. The crawler only discovers metadata; it never downloads package bytes, approves rights, or serves files. Do not enable it on the production search/crawler host without a separate topology and capacity approval.
