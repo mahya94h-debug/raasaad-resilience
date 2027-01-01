@@ -1,5 +1,5 @@
 [Unit]
-Description=Run bounded RaaSaaD cdnjs ingestion batches
+Description=Run bounded RaaSaaD CDN ingestion batches
 
 [Timer]
 OnBootSec=3min
