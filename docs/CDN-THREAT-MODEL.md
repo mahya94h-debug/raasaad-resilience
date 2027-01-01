@@ -32,3 +32,7 @@ This threat model covers catalog discovery, upstream ingestion, artifact validat
 ## Release gates
 
 No public artifact serving until route authorization, immutable object/manifest binding, content headers, CORS, rate limits, rights/takedown handling, storage quotas, integrity tests and outage-mode tests are implemented. Production launch additionally requires capacity/load tests, replication, backup/restore drills, monitoring and security review.
+
+## npm candidate-specific safeguards
+
+The npm candidate stage reads only previously stored metadata and has no network access. It creates at most 25 candidates per package per snapshot and 100 package snapshots per invocation. It requires exact package/version identity, a registry.npmjs.org HTTPS tarball URI, and valid SHA-256/SHA-384/SHA-512 SRI; SHA-1-only candidates are skipped. All candidates remain rights-pending. If an already-seen immutable version changes its source URI or SRI, pending candidates are quarantined and an audit event is recorded; existing verified bytes are never silently replaced. Actual tarball transfer remains blocked until a separate streaming archive-validation and security stage is implemented.
