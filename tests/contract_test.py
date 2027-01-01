@@ -103,7 +103,8 @@ class ArchiveContractTests(unittest.TestCase):
         operator = (base / 'raasaad-resilience-robots.service').read_text(encoding='utf-8')
         audit = (base / 'raasaad-resilience-audit.service').read_text(encoding='utf-8')
         indexer = (base / 'raasaad-resilience-indexer.service').read_text(encoding='utf-8')
-        for unit in (worker, operator, audit, indexer):
+        restorer = (base / 'raasaad-resilience-restore@.service').read_text(encoding='utf-8')
+        for unit in (worker, operator, audit, indexer, restorer):
             self.assertIn('NoNewPrivileges=yes', unit)
             self.assertIn('ProtectSystem=strict', unit)
             self.assertIn('ProtectHome=yes', unit)
@@ -122,12 +123,17 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertIn('RestrictAddressFamilies=AF_UNIX', indexer)
         self.assertIn('ReadOnlyPaths=/var/lib/raasaad-resilience/objects', indexer)
         self.assertIn('ReadWritePaths=/var/lib/raasaad-resilience/index', indexer)
+        self.assertIn('User=raasaad-resilience-restorer', restorer)
+        self.assertIn('RestrictAddressFamilies=AF_UNIX', restorer)
+        self.assertIn('ReadOnlyPaths=/var/lib/raasaad-resilience/objects', restorer)
+        self.assertIn('ReadWritePaths=/var/lib/raasaad-resilience/restore-staging', restorer)
 
     def test_runtime_secrets_are_examples_only_and_separated(self):
         worker = (ROOT / 'deploy/env/worker.env.example').read_text(encoding='utf-8')
         operator = (ROOT / 'deploy/env/operator.env.example').read_text(encoding='utf-8')
         auditor = (ROOT / 'deploy/env/audit.env.example').read_text(encoding='utf-8')
         indexer = (ROOT / 'deploy/env/indexer.env.example').read_text(encoding='utf-8')
+        restorer = (ROOT / 'deploy/env/restore.env.example').read_text(encoding='utf-8')
         self.assertIn('RESILIENCE_WORKER_TOKEN=REPLACE_', worker)
         self.assertNotIn('RESILIENCE_OPERATOR_TOKEN', worker)
         self.assertIn('RESILIENCE_OPERATOR_TOKEN=REPLACE_', operator)
@@ -136,6 +142,8 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertIn('RESILIENCE_OBJECT_STORE_ROOT=', auditor)
         self.assertIn('RESILIENCE_CDXJ_INDEX_PATH=', indexer)
         self.assertNotIn('RESILIENCE_WORKER_TOKEN', indexer)
+        self.assertIn('RESILIENCE_RESTORE_STAGING_ROOT=', restorer)
+        self.assertNotIn('RESILIENCE_WORKER_TOKEN', restorer)
 
 if __name__ == '__main__':
     unittest.main()
