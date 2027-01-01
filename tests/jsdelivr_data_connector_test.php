@@ -19,6 +19,7 @@ function jsDelivrDataConnectorTests(): void
                     'files'=>[
                         ['name'=>'/dist/jquery.min.js','hash'=>$hash,'size'=>88000],
                         ['name'=>'/dist/jquery.js','hash'=>$hash,'size'=>290000],
+                        ['name'=>'/dist/jquery.min.css','hash'=>$hash,'size'=>12000],
                         ['name'=>'/README.md','hash'=>$hash,'size'=>1000],
                     ],
                 ];
