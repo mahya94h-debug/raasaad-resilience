@@ -1,6 +1,6 @@
 # Robots policy evaluator
 
-The control plane includes a deterministic parser/evaluator and a dedicated operator-authenticated ingestion endpoint for an already-fetched robots.txt document. Network retrieval remains outside this service: the caller must use the future SSRF-safe fetcher and submit the result through the operator credential.
+The control plane includes a deterministic parser/evaluator and a dedicated operator-authenticated ingestion endpoint. `SafeHttpFetcher` can retrieve robots.txt through the pinned HTTPS path; automatic scheduled refresh and submission to the ingestion endpoint are not yet wired. The ingestion endpoint itself never performs network requests.
 
 ## Behaviour
 
@@ -21,4 +21,4 @@ A future fetch worker must fetch robots.txt through the same SSRF-safe resolver 
 - The document is limited to 12,000 bytes. Crawl-delay is parsed for the configured `raasaad-crawler` token; callers cannot supply a numeric delay directly.
 - The control plane stores the bounded document, SHA-256 digest, check timestamp, availability state and parsed delay. A failed fetch is recorded as `unavailable` and clears the old document and delay.
 - Sources with `robotsRequired=true` are not eligible for worker claims until an `available` policy has been ingested. This is fail-closed; a policy fetch failure therefore pauses new claims for that source. Before issuing a lease, the control plane evaluates the stored Allow/Disallow rules against the queued path and rejects disallowed captures.
-- The ingestion endpoint does not fetch URLs, resolve DNS or follow redirects. It is not a substitute for the SSRF-safe network fetcher.
+- The ingestion endpoint does not fetch URLs, resolve DNS or follow redirects. Use `SafeHttpFetcher` for retrieval; do not bypass its DNS validation and socket pinning.
