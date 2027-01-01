@@ -18,7 +18,7 @@ final class NpmPackageFileReviewService
         'creativecommons.org','openfontlicense.org','choosealicense.com','www.gnu.org',
     ];
 
-    public function __construct(private PDO $db)
+    public function __construct(private PDO $db,private ContentAddressedFilesystemStore $store)
     {
         $this->db->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
         $this->db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
@@ -30,8 +30,9 @@ final class NpmPackageFileReviewService
         $limit=filter_var($query['limit']??'100',FILTER_VALIDATE_INT);
         if($limit===false || $limit<1 || $limit>100) return $this->response(422,['error'=>'invalid_limit']);
         $stmt=$this->db->prepare(
-            "SELECT f.id,f.parent_artifact_id,f.package_name,f.version,f.file_path,f.sha256,f.byte_size,
-                    f.media_type,f.scan_engine,f.scan_version,f.created_at
+            "SELECT f.id,f.parent_artifact_id,f.package_name,f.version,f.file_path,f.sha256,f.object_key,f.byte_size,
+                    f.media_type,f.scan_engine,f.scan_version,f.created_at,
+                    p.sha256 AS parent_sha256,p.object_key AS parent_object_key,p.byte_size AS parent_byte_size
              FROM resilience_npm_package_files f
              JOIN resilience_cdn_artifacts p ON p.id=f.parent_artifact_id
              JOIN resilience_cdn_providers provider ON provider.provider_id=p.provider_id
@@ -42,7 +43,18 @@ final class NpmPackageFileReviewService
         );
         $stmt->bindValue(':limit',$limit,PDO::PARAM_INT);
         $stmt->execute();
-        return $this->response(200,['data'=>$stmt->fetchAll()]);
+        $data=[];
+        foreach($stmt->fetchAll() as $row) {
+            if(!hash_equals((string)$row['sha256'],(string)$row['object_key']) ||
+                !hash_equals((string)$row['parent_sha256'],(string)$row['parent_object_key']) ||
+                !$this->store->verify((string)$row['sha256']) ||
+                !$this->store->isPresent((string)$row['sha256'],(int)$row['byte_size']) ||
+                !$this->store->verify((string)$row['parent_sha256']) ||
+                !$this->store->isPresent((string)$row['parent_sha256'],(int)$row['parent_byte_size'])) continue;
+            unset($row['object_key'],$row['parent_sha256'],$row['parent_object_key'],$row['parent_byte_size']);
+            $data[]=$row;
+        }
+        return $this->response(200,['data'=>$data]);
     }
 
     public function decide(string $fileId,string $rawBody,array $headers): array
@@ -74,7 +86,8 @@ final class NpmPackageFileReviewService
             $stmt=$this->db->prepare(
                 "SELECT f.*,p.package_name AS parent_package,p.version AS parent_version,p.state AS parent_state,
                         p.redistribution_status AS parent_rights,p.license_id AS parent_license,
-                        p.license_evidence_uri AS parent_evidence,provider.enabled,provider.policy_revision
+                        p.license_evidence_uri AS parent_evidence,p.sha256 AS parent_sha256,p.object_key AS parent_object_key,
+                        p.byte_size AS parent_byte_size,provider.enabled,provider.policy_revision
                  FROM resilience_npm_package_files f
                  JOIN resilience_cdn_artifacts p ON p.id=f.parent_artifact_id
                  JOIN resilience_cdn_providers provider ON provider.provider_id=p.provider_id
@@ -93,7 +106,13 @@ final class NpmPackageFileReviewService
                 (int)$file['enabled']!==1||!$file['parent_license']||!$file['parent_evidence']||
                 !preg_match('/^[a-f0-9]{64}$/D',(string)$file['sha256'])||
                 !hash_equals((string)$file['sha256'],(string)$file['object_key'])||
-                (int)$file['byte_size']<1||trim((string)$file['scan_engine'])===''||trim((string)$file['scan_version'])==='')) {
+                (int)$file['byte_size']<1||trim((string)$file['scan_engine'])===''||trim((string)$file['scan_version'])===''||
+                !hash_equals((string)$file['sha256'],(string)$file['object_key'])||
+                !hash_equals((string)$file['parent_sha256'],(string)$file['parent_object_key'])||
+                !$this->store->verify((string)$file['sha256'])||
+                !$this->store->isPresent((string)$file['sha256'],(int)$file['byte_size'])||
+                !$this->store->verify((string)$file['parent_sha256'])||
+                !$this->store->isPresent((string)$file['parent_sha256'],(int)$file['parent_byte_size']))) {
                 $this->db->rollBack();
                 return $this->response(409,['error'=>'parent_or_file_verification_unavailable']);
             }
