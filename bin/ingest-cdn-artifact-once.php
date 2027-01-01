@@ -2,12 +2,6 @@
 
 declare(strict_types=1);
 
-use Raasaad\Resilience\App;
-use Raasaad\Resilience\ClamAvScanner;
-use Raasaad\Resilience\ContentAddressedFilesystemStore;
-use Raasaad\Resilience\CdnArtifactIngestionService;
-use Raasaad\Resilience\SafeHttpFetcher;
-
 require dirname(__DIR__) . '/bootstrap.php';
 
 
