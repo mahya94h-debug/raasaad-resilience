@@ -71,6 +71,7 @@ final class LibraryIndexReconciler
                         $shouldRequeue=$remoteDigest===null || !hash_equals((string)$row['content_sha256'],$remoteDigest);
                     }elseif($row['index_status']==='pending'){
                         $shouldRequeue=$row['outbox_status']===null || $row['outbox_status']==='done';
+                        if($row['outbox_status']==='failed'){$failed++;}
                     }elseif($row['index_status']==='failed'){
                         $failed++;
                     }
