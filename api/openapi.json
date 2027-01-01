@@ -1235,8 +1235,7 @@
           },
           "publicationYear": {
             "type": "integer",
-            "minimum": 1000,
-            "maximum": 2028
+            "minimum": 1000
           },
           "isbn10": {
             "type": "string",
