@@ -1,46 +1,60 @@
 # Roadmap
 
+The checklist below reflects the code currently in `main`. A merged implementation is not a production deployment or a release approval.
+
 ## P0 — Foundation
-- [x] Establish repository mission and service boundaries.
-- [x] Define data classes and minimum security requirements.
-- [x] Add CI baseline and operational guidance.
-- [x] Threat-model public capture, tenant backup and restore workflows.
-- [ ] Agree on first deployment environment and storage capacity.
+
+- [x] Establish repository mission, data classes and service boundaries.
+- [x] Define initial threat model and security invariants.
+- [x] Add CI, API contract tests and operational documentation.
+- [x] Implement authenticated source registry, rights basis and operator review.
+- [x] Implement tenant-scoped DNS TXT domain ownership verification.
+- [ ] Select and approve an isolated staging/production topology, storage capacity and data-residency plan.
+- [ ] Establish managed secrets, monitoring, on-call ownership and incident procedures.
 
 ## P1 — Public archive MVP
-- [x] Versioned internal API contract and threat model.
-- [x] Authenticated source registry with explicit rights basis and pending-review default.
-- [x] Durable capture request records with idempotency and approved-source gate.
-- [x] Operator workflow for source review, pause and rejection (takedown API is included as rejection; public takedown request intake remains future work).
-- [x] Tenant-scoped DNS TXT domain ownership verification with expiring challenges.
-- [x] Shared database-backed per-source request spacing across concurrent workers.\n- [ ] Integrate robots policy and crawl-delay into worker scheduling.
-- [x] Conservative IPv4/IPv6 public-address classifier for SSRF validation.\n- [ ] Safe fetcher with DNS pinning, SSRF and redirect protections.
-- [ ] WARC/WACZ-compatible capture, provenance manifest and SHA-256 integrity.
-- [x] Capture worker lease, stale-token protection and bounded retry lifecycle.\n- [ ] Object integration, deduplication and resumable byte transfer.
-- [ ] Snapshot viewer inside RaaSaaD (not GitHub).
-- [ ] Retention and rights-management workflow.
+
+- [x] Versioned internal API contract and source/capture lifecycle.
+- [x] Idempotent capture requests and bounded worker leases with stale-token protection.
+- [x] Shared database-backed per-source request spacing across concurrent workers.
+- [x] Robots policy ingestion, crawl-delay enforcement and scheduled refresh command.
+- [x] Public IPv4/IPv6 address policy and SSRF-safe pinned HTTPS fetcher with redirect validation.
+- [x] One-shot capture worker for approved source/path pairs.
+- [x] WARC 1.1 response records with provenance and SHA-256 block/payload digests.
+- [x] Private content-addressed object storage and read-only integrity audit.
+- [x] Strict WARC record verification and bounded-memory rebuildable CDXJ index.
+- [x] Hardened systemd templates for worker, robots refresh, audit and index rebuild.
+- [x] Private single-object WARC payload restore drill with provenance manifest.
+- [ ] Deploy to isolated staging and complete firewall, capacity, monitoring and restore validation.
+- [ ] Add malware scanning/quarantine and content-type safety policy.
+- [ ] Build authorized, tenant-aware archive retrieval and safe serving API.
+- [ ] Integrate the user-facing archive experience inside RaaSaaD (never GitHub).
+- [ ] Implement retention, deletion, takedown intake and rights re-evaluation.
+- [ ] Add resumable transfer and storage replication across independent failure domains.
 
 ## P2 — Open digital library
+
 - [ ] Authorized/open catalog connectors.
 - [ ] ISBN/DOI and metadata normalization.
-- [ ] File validation, malware scanning and OCR.
-- [ ] Full-text extraction and language detection.
-- [ ] License/provenance display and takedown workflow.
+- [ ] File validation, malware scanning, OCR and full-text extraction.
+- [ ] Language detection, provenance/license display and takedown workflow.
 - [ ] Public search integration for eligible materials.
 
-## P3 — Website backup and recovery
+## P3 — Website backup and full recovery
+
 - [ ] Site-owner enrollment and domain control verification.
-- [ ] Scoped backup agent/API and credential rotation.
-- [ ] Encrypted, tenant-isolated snapshots.
+- [ ] Scoped backup agent/API, consent and credential rotation.
+- [ ] Encrypted, tenant-isolated file and database snapshots.
 - [ ] Database + file backup consistency strategy.
-- [ ] Retention, restore approval and audit trail.
-- [ ] Automated restore verification in isolated staging.
+- [ ] Retention, restore approval and auditable recovery workflow.
+- [ ] Full website/database restore verification in isolated staging.
 
 ## P4 — National-scale resilience
-- [ ] Independent storage sites and replication.
-- [ ] Offline recovery bundles and tested restore without global internet.
+
+- [ ] Independent storage sites, replication and corruption/deletion protection.
+- [ ] Offline recovery bundles and tested restore without global internet or GitHub.
 - [ ] Capacity planning, quotas, abuse controls and service status.
 - [ ] Public API, developer docs and service-level objectives.
-- [ ] External security review and disaster-recovery exercise.
+- [ ] External security review and disaster-recovery exercise with measured RPO/RTO.
 
 No phase is production-ready merely because its code is merged. Security gates and recovery tests are release requirements.
