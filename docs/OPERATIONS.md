@@ -26,3 +26,10 @@ Maintain signed deployment artifacts, OS/package repositories or pinned dependen
 ## Release gate
 
 A release must have passing CI, reviewed migrations, documented rollback, security review for exposed endpoints, verified artifact checksums and a successful restore test appropriate to the service.
+
+
+## Capture worker
+
+Run one lease at a time with `php bin/worker-once.php` under a dedicated unprivileged worker account. Set `RESILIENCE_CONTROL_PLANE_URL`, `RESILIENCE_WORKER_TOKEN` and `RESILIENCE_OBJECT_STORE_ROOT` through a root-owned environment file with restrictive permissions. The object-store root must be outside every web document root and accessible only to the worker/service identities that require it.
+
+A supervisor may restart the one-shot process after it exits. Configure bounded restart rate, memory/CPU limits, a read-only application tree, writable access only to the object store and required temporary paths, and firewall egress limited to the control plane plus public TCP/443. Do not expose the control-plane API or object-store directory publicly. No systemd unit or production deployment is included by this change.
