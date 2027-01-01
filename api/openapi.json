@@ -1051,10 +1051,7 @@
               "enum": [
                 "cdnjs",
                 "npm",
-                "jsdelivr",
-                "unpkg",
-                "google-fonts",
-                "github-releases"
+                "jsdelivr"
               ]
             }
           },
@@ -1080,7 +1077,8 @@
           "422": {
             "description": "Invalid catalog query"
           }
-        }
+        },
+        "description": "Searches only verified, rights-approved assets for providers with implemented local delivery routes (cdnjs, npm and jsDelivr). Disabled providers are not advertised."
       }
     },
     "/v1/cdn/status": {
