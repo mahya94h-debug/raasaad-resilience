@@ -34,7 +34,7 @@ function captureWorkerTests(): void
         $store
     );
     $result = $worker->runOnce();
-    $archive = (new \\Raasaad\\Resilience\\WarcResponseWriter())->encode('https://example.org/public', 200, ['content-type'=>'text/html'], '<html>ok</html>');
+    $archive = (new \Raasaad\Resilience\WarcResponseWriter())->encode('https://example.org/public', 200, ['content-type'=>'text/html'], '<html>ok</html>');
     $expected = hash('sha256', $archive);
     if ($result['status'] !== 'stored' || $result['sha256'] !== $expected ||
         $result['bytes'] !== strlen($archive) || count($completed) !== 1 || $completed[0][2] !== $expected ||
