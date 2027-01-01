@@ -15,6 +15,9 @@ final class WarcResponseVerifier
     /** @return array{recordId:string,date:string,targetUri:string,status:int,mime:?string,payloadBytes:int,blockDigest:string,payloadDigest:string} */
     public function verify(string $record): array
     {
+        if (strlen($record) > 10485760 + 32768) {
+            throw new RuntimeException('WARC record exceeds the supported size.');
+        }
         $separator = strpos($record, "\r\n\r\n");
         if ($separator === false || $separator > self::MAX_HEADER_BYTES) {
             throw new RuntimeException('Invalid or oversized WARC header block.');
