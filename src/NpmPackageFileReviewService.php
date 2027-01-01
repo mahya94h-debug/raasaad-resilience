@@ -38,7 +38,8 @@ final class NpmPackageFileReviewService
              JOIN resilience_cdn_providers provider ON provider.provider_id=p.provider_id
              WHERE f.state='pending_rights_review' AND f.redistribution_status='pending'
                AND p.provider_id='npm' AND p.state='available_verified' AND p.redistribution_status='approved'
-               AND provider.enabled=1 AND p.license_id IS NOT NULL AND p.license_evidence_uri IS NOT NULL
+               AND provider.enabled=1 AND f.package_name=(CASE WHEN p.namespace<>'' THEN p.namespace||'/'||p.package_name ELSE p.package_name END)
+               AND p.license_id IS NOT NULL AND p.license_evidence_uri IS NOT NULL
              ORDER BY f.created_at ASC,f.id ASC LIMIT :limit"
         );
         $stmt->bindValue(':limit',$limit,PDO::PARAM_INT);
@@ -91,7 +92,8 @@ final class NpmPackageFileReviewService
                  FROM resilience_npm_package_files f
                  JOIN resilience_cdn_artifacts p ON p.id=f.parent_artifact_id
                  JOIN resilience_cdn_providers provider ON provider.provider_id=p.provider_id
-                 WHERE f.id=:id AND p.provider_id='npm' LIMIT 1"
+                 WHERE f.id=:id AND p.provider_id='npm'
+                   AND f.package_name=(CASE WHEN p.namespace<>'' THEN p.namespace||'/'||p.package_name ELSE p.package_name END) LIMIT 1"
             );
             $stmt->execute(['id'=>$fileId]);
             $file=$stmt->fetch();
