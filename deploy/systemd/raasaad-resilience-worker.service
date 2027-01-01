@@ -1,0 +1,41 @@
+[Unit]
+Description=RaaSaaD Resilience one-shot capture worker
+Documentation=https://github.com/mahya94h-debug/raasaad-resilience/blob/main/docs/OPERATIONS.md
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=20
+
+[Service]
+Type=oneshot
+User=raasaad-resilience-worker
+Group=raasaad-resilience-worker
+SupplementaryGroups=raasaad-resilience-objects
+WorkingDirectory=/opt/raasaad-resilience/current
+EnvironmentFile=/etc/raasaad-resilience/worker.env
+ExecStart=/usr/bin/php /opt/raasaad-resilience/current/bin/worker-once.php
+UMask=0027
+TimeoutStartSec=10min
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadWritePaths=/var/lib/raasaad-resilience/objects
+MemoryMax=512M
+TasksMax=32
+CPUQuota=50%
+
+[Install]
+WantedBy=multi-user.target
