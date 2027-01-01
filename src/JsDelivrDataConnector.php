@@ -13,6 +13,7 @@ final class JsDelivrDataConnector
     private const MAX_RESPONSE_BYTES = 10485760;
     private const MAX_FILES = 20000;
     private const MAX_PACKAGE_BYTES = 104857600;
+    private const MAX_GITHUB_PACKAGE_BYTES = 52428800;
 
     public function __construct(private SafeHttpFetcher $fetcher) {}
 
@@ -78,7 +79,7 @@ final class JsDelivrDataConnector
             !is_array($data['files']??null) || !array_is_list($data['files']) || count($data['files'])>self::MAX_FILES) {
             throw new RuntimeException('jsDelivr GitHub metadata is incomplete or mismatched.');
         }
-        $files=$this->validateFiles($data['files']);
+        $files=$this->validateFiles($data['files'],self::MAX_GITHUB_PACKAGE_BYTES);
         $default=$data['default'];
         if($default!==null && (!is_string($default) || !$this->validPackagePath($default) ||
             !in_array($default,array_column($files,'name'),true))) {
@@ -87,20 +88,20 @@ final class JsDelivrDataConnector
         return ['type'=>'gh','name'=>$name,'version'=>$version,'default'=>$default,'files'=>$files];
     }
 
-    private function validateFiles(array $input): array
+    private function validateFiles(array $input,int $maxPackageBytes=self::MAX_PACKAGE_BYTES): array
     {
         if(count($input)>self::MAX_FILES) throw new RuntimeException('jsDelivr file manifest exceeds the entry limit.');
         $files=[]; $seen=[]; $totalBytes=0;
         foreach($input as $file) {
             if(!is_array($file) || !is_string($file['name']??null) || !$this->validPackagePath($file['name']) ||
                 !is_string($file['hash']??null) || !is_int($file['size']??null) || $file['size']<0 ||
-                $file['size']>self::MAX_PACKAGE_BYTES || isset($seen[$file['name']])) {
+                $file['size']>$maxPackageBytes || isset($seen[$file['name']])) {
                 throw new RuntimeException('jsDelivr file manifest contains an invalid entry.');
             }
             $raw=base64_decode($file['hash'],true);
             if($raw===false || strlen($raw)!==32) throw new RuntimeException('jsDelivr file manifest contains an invalid SHA-256 digest.');
             $totalBytes+=$file['size'];
-            if($totalBytes>self::MAX_PACKAGE_BYTES) throw new RuntimeException('jsDelivr package exceeds the 100 MiB metadata ceiling.');
+            if($totalBytes>$maxPackageBytes) throw new RuntimeException('jsDelivr package exceeds the provider-specific metadata ceiling.');
             $seen[$file['name']]=true;
             $files[]=['name'=>$file['name'],'sha256_base64'=>$file['hash'],'size'=>$file['size']];
         }
