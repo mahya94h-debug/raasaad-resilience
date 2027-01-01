@@ -1,0 +1,35 @@
+[Unit]
+Description=RaaSaaD Resilience rebuildable CDXJ index
+Documentation=https://github.com/mahya94h-debug/raasaad-resilience/blob/main/docs/CDXJ.md
+
+[Service]
+Type=oneshot
+User=raasaad-resilience-indexer
+Group=raasaad-resilience-indexer
+SupplementaryGroups=raasaad-resilience-auditors
+WorkingDirectory=/opt/raasaad-resilience/current
+EnvironmentFile=/etc/raasaad-resilience/indexer.env
+ExecStart=/usr/bin/php /opt/raasaad-resilience/current/bin/rebuild-cdxj.php --chunk-size=5000
+UMask=0027
+TimeoutStartSec=4h
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX
+ReadOnlyPaths=/var/lib/raasaad-resilience/objects
+ReadWritePaths=/var/lib/raasaad-resilience/index
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryMax=512M
+TasksMax=16
+CPUQuota=50%

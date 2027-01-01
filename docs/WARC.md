@@ -13,4 +13,4 @@ The object-store key and control-plane completion digest are SHA-256 of the comp
 
 ## Current scope
 
-This is one response record per capture. Request records, revisit/deduplication records, gzip container files, WARC indexes, CDX generation, payload extraction, malware scanning, retention and restore are not implemented. Objects remain private and must not be served directly.
+This is one response record per capture. Request records, revisit/deduplication records, gzip container files, payload extraction, malware scanning, retention and restore are not implemented. A strict WARC response verifier and a bounded-memory, atomically published CDXJ index rebuild command are now included. The CDXJ index is private metadata; it is not an archive-serving endpoint. Objects remain private and must not be served directly.

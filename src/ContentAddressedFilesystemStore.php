@@ -145,6 +145,40 @@ final class ContentAddressedFilesystemStore
     }
 
 
+
+    /**
+     * Enumerate object names without materializing the full store in memory.
+     * Unexpected entries fail closed so an index cannot silently omit data.
+     *
+     * @return \Generator<int,string>
+     */
+    public function digests(): \Generator
+    {
+        if (!is_dir($this->root) || is_link($this->root) || !is_readable($this->root)) {
+            throw new RuntimeException('Object-store root is missing, unsafe or unreadable.');
+        }
+        foreach (new \DirectoryIterator($this->root) as $shard) {
+            if ($shard->isDot()) {
+                continue;
+            }
+            $shardName = $shard->getFilename();
+            if ($shard->isLink() || !$shard->isDir() || !preg_match('/^[a-f0-9]{2}$/D', $shardName)) {
+                throw new RuntimeException('Object store contains an unexpected root entry.');
+            }
+            foreach (new \DirectoryIterator($shard->getPathname()) as $object) {
+                if ($object->isDot()) {
+                    continue;
+                }
+                $name = $object->getFilename();
+                if ($object->isLink() || !$object->isFile() ||
+                    !preg_match('/^[a-f0-9]{64}$/D', $name) || !str_starts_with($name, $shardName)) {
+                    throw new RuntimeException('Object store contains an unexpected shard entry.');
+                }
+                yield $name;
+            }
+        }
+    }
+
     /**
      * Read-only integrity audit. No object is deleted or repaired.
      *
