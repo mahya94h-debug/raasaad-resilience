@@ -28,7 +28,7 @@ final class RobotsPolicyRefreshService
         if (strlen($token) < 32) {
             throw new \RuntimeException('A dedicated operator token is required for robots policy refresh.');
         }
-        $staleBefore = gmdate('Y-m-d\TH:i:s\Z', time() - self::FRESHNESS_SECONDS);
+        $now = gmdate('Y-m-d\\TH:i:s\\Z');
         $query = $this->db->prepare(
             "SELECT id, host FROM resilience_sources
              WHERE status = 'active' AND robots_required = 1
