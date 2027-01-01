@@ -89,7 +89,8 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [x] Implement rights-gated cdnjs artifact ingestion with private quarantine, ClamAV fail-closed scanning, SRI verification and SHA-256 content-addressed storage.
 - [ ] Expand archive/package validation, malware scanning policy and SHA-256/SRI manifest generation for all provider formats.
 - [ ] Implement immutable object publication and catalog-to-object integrity reconciliation.
-- [ ] Implement read-only local artifact delivery (GET/HEAD/range, MIME, CORS, nosniff, ETag and immutable caching) with no origin fallback.
+- [x] Implement read-only cdnjs local delivery (GET/HEAD, conditional ETag, MIME, CORS, nosniff and bounded cache) through Nginx internal object redirects; no origin fallback.
+- [ ] Complete production range/load verification, purge propagation and immutable-cache policy for all providers.
 - [ ] Implement public catalog/search API, availability status and verified copy-ready snippets.
 - [ ] Implement developer portal and migration guidance for scripts, stylesheets, fonts, CSS assets and ESM dependency graphs.
 - [ ] Implement truthful coverage dashboards (catalog, artifact, observed dependency coverage, freshness and integrity denominators).

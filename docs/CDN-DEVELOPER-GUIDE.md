@@ -49,3 +49,10 @@ The eventual catalog API will distinguish at least `discovered`, `eligible_pendi
 ## Important limitation
 
 A mirror cannot automatically replace external URLs already embedded in other websites. Each site must migrate its references (manually, through its build system, or through an explicitly supported integration) before an outage. RaaSaaD will provide copy-ready snippets and migration guidance; it will not silently rewrite arbitrary sites or proxy unknown requests.
+
+
+## Current implementation status
+
+The cdnjs URL route is implemented in the control plane for the dedicated host `cdn.raasaad.ir`: `/cdnjs/<library>/<exact-version>/<file>`. It only serves entries in `available_verified` with approved redistribution rights and a matching content-addressed object key. Responses include ETag, bounded cache lifetime, CORS, cross-origin resource policy and `nosniff`. The body is handed to Nginx through an internal-only `X-Accel-Redirect`; the object directory must never be directly web-accessible.
+
+This is code in the repository, not a live service. DNS, TLS, a dedicated CDN virtual host, the Nginx internal-location include, object-store path alignment, load/range tests and production approval are still required. The npm URL example remains a proposed route until its connector and distribution mapping are implemented.

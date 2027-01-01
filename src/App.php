@@ -87,6 +87,17 @@ final class App
             if (strlen($rawBody) > 16384) {
                 return $this->response(413, ['error' => 'payload_too_large']);
             }
+            if (str_starts_with($path, '/cdnjs/')) {
+                if (!preg_match('#^/cdnjs/([A-Za-z0-9%._-]{1,600})/([A-Za-z0-9%._+-]{1,300})/(.+)$#D', $path, $cdnMatch)) {
+                    return $this->response(404, ['error'=>'not_found']);
+                }
+                $objectRoot = getenv('RESILIENCE_OBJECT_STORE_ROOT') ?: '';
+                if ($objectRoot === '') {
+                    return $this->response(503, ['error'=>'cdn_storage_unavailable']);
+                }
+                $delivery = new CdnArtifactDeliveryService($this->db, new ContentAddressedFilesystemStore($objectRoot, true));
+                return $delivery->serve($cdnMatch[1], $cdnMatch[2], $cdnMatch[3], $method, $headers);
+            }
             $operatorRoute = str_starts_with($path, '/v1/operator/');
             $workerRoute = str_starts_with($path, '/v1/worker/');
             if (!$operatorRoute && !$workerRoute && !$this->authorized($headers)) {
