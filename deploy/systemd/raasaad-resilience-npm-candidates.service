@@ -1,0 +1,29 @@
+[Unit]
+Description=RaaSaaD bounded npm tarball candidate discovery
+[Service]
+Type=oneshot
+User=raasaad-resilience-worker
+Group=raasaad-resilience-worker
+WorkingDirectory=/opt/raasaad-resilience/current
+EnvironmentFile=/etc/raasaad-resilience/npm-replication.env
+ExecStart=/usr/bin/php /opt/raasaad-resilience/current/bin/sync-npm-candidates-once.php --limit=10
+UMask=0027
+TimeoutStartSec=5min
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryMax=128M
+TasksMax=8
+CPUQuota=10%

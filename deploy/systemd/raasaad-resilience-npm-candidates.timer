@@ -1,0 +1,12 @@
+[Unit]
+Description=Schedule bounded npm tarball candidate discovery
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=10min
+RandomizedDelaySec=30s
+AccuracySec=1s
+Unit=raasaad-resilience-npm-candidates.service
+
+[Install]
+WantedBy=timers.target

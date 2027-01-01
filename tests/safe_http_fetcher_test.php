@@ -44,6 +44,32 @@ function safeHttpFetcherTests(): void
         throw new RuntimeException('transport must never run for unsafe DNS answers');
     }
 
+    $npmCalls=[];
+    $npmFetcher=new SafeHttpFetcher(
+        static fn (string $host): array => ['93.184.216.34'],
+        static function (string $host,string $path,string $ip,int $maxBytes,array $headers=[]) use (&$npmCalls): array {
+            $npmCalls[]=[$host,$path,$headers];
+            return ['status'=>200,'headers'=>['content-type'=>'application/json'],'body'=>'{}'];
+        }
+    );
+    $npmFetcher->fetch('registry.npmjs.org','/@scope%2Fpackage/-/package-1.0.0.tgz',1024,true,['Accept: application/json']);
+    if (($npmCalls[0][1]??'')!=='/@scope%2Fpackage/-/package-1.0.0.tgz' ||
+        !in_array('Accept: application/json',$npmCalls[0][2]??[],true)) {
+        throw new RuntimeException('scoped npm paths and bounded Accept headers must be preserved exactly');
+    }
+    try {
+        $npmFetcher->fetch('registry.npmjs.org','/@scope%2Fpackage/-/package-1.0.0.tgz',1024);
+        throw new RuntimeException('encoded slash must remain disabled for ordinary fetches');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='encoded slash must remain disabled for ordinary fetches') { throw $e; }
+    }
+    try {
+        $npmFetcher->fetch('registry.npmjs.org','/@scope%2Fpackage/%2e%2e/private.tgz',1024,true);
+        throw new RuntimeException('encoded traversal must be rejected in npm paths');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='encoded traversal must be rejected in npm paths') { throw $e; }
+    }
+
     $crossOrigin = new SafeHttpFetcher(
         static fn (string $host): array => ['93.184.216.34'],
         static fn (): array => ['status'=>302, 'headers'=>['location'=>'https://other.example/robots.txt'], 'body'=>'']
