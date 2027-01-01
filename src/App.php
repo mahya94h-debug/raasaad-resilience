@@ -165,6 +165,22 @@ final class App
             if ($method === 'GET' && $path === '/v1/operator/sources/review-queue') {
                 return (new SourceReviewService($this->db))->queue($headers);
             }
+            if ($method === 'GET' && $path === '/v1/operator/npm/files/review-queue') {
+                $objectRoot = getenv('RESILIENCE_OBJECT_STORE_ROOT') ?: '';
+                if ($objectRoot === '') {
+                    return $this->response(503, ['error'=>'cdn_storage_unavailable']);
+                }
+                $review = new NpmPackageFileReviewService($this->db, new ContentAddressedFilesystemStore($objectRoot, true));
+                return $review->reviewQueue($headers, $query);
+            }
+            if ($method === 'POST' && preg_match('#^/v1/operator/npm/files/([0-9a-f-]{36})/decision$#iD', $path, $npmFileMatch)) {
+                $objectRoot = getenv('RESILIENCE_OBJECT_STORE_ROOT') ?: '';
+                if ($objectRoot === '') {
+                    return $this->response(503, ['error'=>'cdn_storage_unavailable']);
+                }
+                $review = new NpmPackageFileReviewService($this->db, new ContentAddressedFilesystemStore($objectRoot, true));
+                return $review->decide($npmFileMatch[1], $rawBody, $headers);
+            }
             if ($method === 'GET' && $path === '/v1/operator/cdn/review-queue') {
                 return (new CdnArtifactReviewService($this->db))->reviewQueue($headers);
             }
