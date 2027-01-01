@@ -33,7 +33,9 @@ function sourceRateSlotTests(PDO $pdo, App $app, array $serviceAuth): void
 
     $slot = $pdo->prepare('SELECT next_request_at FROM resilience_sources WHERE id = ?');
     $slot->execute([$sourceId]);
-    check(is_string($slot->fetchColumn()), 'claim must persist a shared source rate slot');
+    $nextRequestAt = $slot->fetchColumn();
+    check(is_string($nextRequestAt), 'claim must persist a shared source rate slot');
+    check(strtotime($nextRequestAt) >= time() + 2, 'robots crawl delay must be the effective minimum interval when stricter than source rate');
     $delay = $pdo->prepare('SELECT robots_crawl_delay_seconds FROM resilience_sources WHERE id = ?');
     $delay->execute([$sourceId]);
     check((float) $delay->fetchColumn() === 3.0, 'robots crawl delay must be retained as source policy');
