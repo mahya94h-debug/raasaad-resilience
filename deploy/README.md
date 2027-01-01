@@ -121,3 +121,24 @@ journalctl -u raasaad-resilience-cdn-catalog.service
 ```
 
 The five-minute timer and batch limit of ten are starting defaults, not a production capacity claim. Tune them only from observed provider/API latency, database load and storage/operations metrics. The crawler only discovers metadata; it never downloads package bytes, approves rights, or serves files. Do not enable it on the production search/crawler host without a separate topology and capacity approval.
+
+
+## npm replication feed follower (package IDs only)
+
+The npm feed follower is a separate, disabled-by-default worker. It shares the control-plane database with the API and CDN catalog workers.
+
+1. Apply migration 017 using the reviewed migration process.
+2. Provision a dedicated database identity with least-privilege access to `resilience_cdn_providers`, `resilience_cdn_provider_sync_state` and `resilience_npm_change_queue`.
+3. Install `deploy/env/npm-replication.env.example` as `/etc/raasaad-resilience/npm-replication.env`, root-owned and mode 0640. Set `RESILIENCE_DB_DSN` to the exact same persistent database used by the control-plane API. Do not rely on the per-release SQLite fallback.
+4. Explicitly enable the `npm` provider row with a reviewed policy revision. This permits change-feed discovery only.
+5. Install `raasaad-resilience-npm-replication.service` and `raasaad-resilience-npm-replication.timer`; run `systemd-analyze verify` and reload systemd.
+6. Run a small manual batch in staging and verify the opaque sequence cursor and queue rows before enabling the timer.
+
+```sh
+php /opt/raasaad-resilience/current/bin/sync-npm-replication-once.php --limit=100
+systemctl enable --now raasaad-resilience-npm-replication.timer
+systemctl list-timers raasaad-resilience-npm-replication.timer
+journalctl -u raasaad-resilience-npm-replication.service
+```
+
+The follower uses the documented `replicate.npmjs.com/registry/_changes` endpoint with `since` and `limit`. It does not use deprecated `include_docs`, attachments, or legacy streaming modes. It queues package identifiers and deletion events only; package metadata and tarball retrieval are separate future stages. No package is automatically approved or published.

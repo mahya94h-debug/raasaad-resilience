@@ -14,7 +14,7 @@ Keep important, lawfully accessible digital knowledge available during outages, 
 - **Digital Library:** discovery and indexing of openly licensed, public-domain, or explicitly authorized books and documents. The initial metadata-only intake and rights-review foundation is implemented; provider synchronization and file ingestion remain future work.
 - **Website Backup:** opt-in, authenticated backups for site owners; encrypted in transit and at rest.
 - **Recovery:** documented, tested restoration workflows for participating sites.
-- **CDN & Package Mirror (planned):** a domestic, version-pinned mirror for eligible public web dependencies (JavaScript, CSS, fonts and package artifacts), with provider catalog synchronization, rights review, integrity verification and developer migration guidance.
+- **CDN & Package Mirror (in development):** a domestic, version-pinned mirror for eligible public web dependencies (JavaScript, CSS, fonts and package artifacts), with cdnjs catalog synchronization, an npm replication-feed follower, rights review, integrity verification and developer migration guidance. Provider workers remain disabled until reviewed staging activation.
 - **Distribution:** resilient delivery of approved public material from multiple independent storage locations.
 - **Public API:** stable interfaces for RaaSaaD applications and approved integrations.
 

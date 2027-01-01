@@ -175,6 +175,9 @@ cdnjsCatalogConnectorTests();
 require __DIR__ . '/cdnjs_catalog_sync_test.php';
 cdnjsCatalogSyncTests($pdo);
 
+require __DIR__ . '/npm_replication_test.php';
+npmReplicationTests($pdo);
+
 require __DIR__ . '/cdn_artifact_review_test.php';
 cdnArtifactReviewTests($pdo, $app);
 
