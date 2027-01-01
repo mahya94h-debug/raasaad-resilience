@@ -53,6 +53,7 @@ function libraryTextPersistenceTests(PDO $pdo): void
     }
 
     $pdo->prepare("UPDATE resilience_library_files SET scan_status='infected' WHERE id=:id")->execute(['id'=>$fileId]);
+    $pdo->prepare("UPDATE resilience_library_index_outbox SET status='failed',last_error='test fixture revoked scan status' WHERE document_id IN (SELECT id FROM resilience_library_text_documents WHERE file_id=:file)")->execute(['file'=>$fileId]);
     try { $service->extractEpub($fileId); throw new RuntimeException('Infected files must never be extracted.'); }
     catch (RuntimeException $e) { if ($e->getMessage()==='Infected files must never be extracted.') { throw $e; } }
 }
