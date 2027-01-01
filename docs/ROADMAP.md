@@ -82,7 +82,9 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [x] Implement read-only cdnjs official catalog adapter with bounded responses, exact-version manifests and SRI validation.
 - [x] Implement idempotent, bounded cdnjs metadata synchronization into the artifact catalog; keep rights pending and providers disabled by default.
 - [x] Implement full cdnjs catalog discovery with deterministic ordering, durable per-library checkpoints, bounded batches, idempotent resume and scheduled systemd templates (staging activation pending).
-- [ ] Implement npm registry metadata/version discovery and exact tarball resolution; add jsDelivr API as discovery/compatibility adapter.
+- [x] Implement the official npm replication change-feed follower with opaque sequence checkpoints, transactional package-ID queueing, deletion handling and bounded scheduled batches (activation pending).
+- [ ] Fetch prioritized npm packuments separately from `registry.npmjs.org`, normalize exact versions/tarball integrity/license evidence, and resolve eligible tarballs.
+- [ ] Add jsDelivr API as a discovery/compatibility adapter.
 - [x] Implement operator-only rights review queue with fail-closed license evidence, attribution, deny and revocation decisions.
 - [ ] Implement provider-specific license evidence, attribution and takedown policy records.
 - [ ] Implement bounded, resumable ingestion jobs with quotas, leases, rate limits and retry/backoff.
