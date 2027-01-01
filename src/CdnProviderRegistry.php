@@ -11,7 +11,7 @@ final class CdnProviderRegistry
     /** @var array<string,array{id:string,name:string,discovery:string,hosts:list<string>}> */
     private const PROVIDERS = [
         'cdnjs' => ['id'=>'cdnjs','name'=>'cdnjs','discovery'=>'official_catalog_api','hosts'=>['api.cdnjs.com','cdnjs.cloudflare.com']],
-        'npm' => ['id'=>'npm','name'=>'npm Registry','discovery'=>'official_registry_metadata','hosts'=>['registry.npmjs.org']],
+        'npm' => ['id'=>'npm','name'=>'npm Registry','discovery'=>'official_replication_feed','hosts'=>['replicate.npmjs.com','registry.npmjs.org']],
         'jsdelivr' => ['id'=>'jsdelivr','name'=>'jsDelivr','discovery'=>'official_package_metadata_api','hosts'=>['data.jsdelivr.com','cdn.jsdelivr.net']],
         'unpkg' => ['id'=>'unpkg','name'=>'unpkg','discovery'=>'npm_compatibility_surface','hosts'=>['unpkg.com']],
         'google-fonts' => ['id'=>'google-fonts','name'=>'Google Fonts','discovery'=>'official_fonts_catalog_and_css_api','hosts'=>['fonts.googleapis.com','fonts.gstatic.com']],
