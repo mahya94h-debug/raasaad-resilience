@@ -133,7 +133,7 @@ final class WarcResponseVerifier
             throw new RuntimeException('WARC header separator is missing.');
         }
         $header = substr($record, 0, $separator);
-        if (!preg_match('/(?:^|\r\n)Content-Length: (\d+)\r\n/', $header, $match)) {
+        if (!preg_match('/(?:^|\r\n)Content-Length: (\d+)\r\n/i', $header, $match)) {
             throw new RuntimeException('WARC block length is missing.');
         }
         $blockOffset = $separator + 4;
