@@ -95,7 +95,7 @@ final class ContentAddressedFilesystemStore
 
         $digest = hash_final($hash);
         $directory = $this->root . DIRECTORY_SEPARATOR . substr($digest, 0, 2);
-        if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+        if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
             @unlink($temporary);
             throw new RuntimeException('Object shard cannot be created.');
         }
