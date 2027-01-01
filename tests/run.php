@@ -171,6 +171,9 @@ libraryCatalogTests($pdo, $app, $auth);
 
 require __DIR__ . '/library_pdf_intake_test.php';
 libraryPdfIntakeTests($pdo);
+
+require __DIR__ . '/epub_archive_validator_test.php';
+epubArchiveValidatorTests();
 robotsRefreshTests($pdo, $app, $auth);
 
 echo "Control-plane integration tests passed.\n";
