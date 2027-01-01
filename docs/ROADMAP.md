@@ -85,7 +85,7 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [x] Implement the official npm replication change-feed follower with opaque sequence checkpoints, transactional package-ID queueing, deletion handling and bounded scheduled batches (activation pending).
 - [x] Fetch bounded abbreviated npm packuments separately from `registry.npmjs.org`, validate package/version/dependency/tarball metadata and persist immutable snapshots; tarball ingestion and rights approval remain separate.
 - [x] Add a bounded jsDelivr exact-version metadata adapter for npm/scoped npm and GitHub package file manifests, hashes and npm entrypoints; no global catalog crawl or auto-ingestion.
-- [x] Add an explicit-family Google Fonts CSS2 metadata connector that extracts safe WOFF2 URLs and unicode ranges without downloading binaries or auto-approving licenses.
+- [x] Add an explicit-family Google Fonts CSS2 connector and durable family snapshots that create version-pinned, rights-pending WOFF2 asset candidates without downloading binaries or auto-approving licenses.
 - [ ] Add an operator-keyed, checkpointed Google Fonts family catalog sync and family-level license evidence review.
 - [x] Connect exact npm tarball candidates to a durable jsDelivr metadata queue with leases, bounded retries, file manifests, sizes, SHA-256 metadata hashes and entrypoint snapshots; no bytes or rights are auto-approved.
 - [ ] Add participating-site dependency observations, dependency-graph closure and popularity-based prioritization.
