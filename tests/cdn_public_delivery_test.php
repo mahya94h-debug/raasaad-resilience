@@ -53,6 +53,46 @@ function cdnPublicDeliveryTests(PDO $pdo): void
     check($notModified['status']===304, 'matching ETag must return not-modified');
     $wrongHost=$app->handle('GET','/cdnjs/cdn-delivery-test/1.0.0/jquery.min.js',['Host'=>'raasaad.ir'],'');
     check($wrongHost['status']===421, 'artifact delivery must be restricted to the CDN hostname');
+
+    $fontBytes="wOF2".str_repeat("\\0",64);
+    $fontStream=fopen('php://temp','w+b');
+    fwrite($fontStream,$fontBytes);
+    rewind($fontStream);
+    $fontObject=$store->putStream($fontStream,1048576);
+    fclose($fontStream);
+    $fontId='20000000-0000-4000-8000-000000000003';
+    $fontInsert=$pdo->prepare(
+        "INSERT INTO resilience_cdn_artifacts
+         (id,provider_id,namespace,package_name,version,path,immutable_ref,source_uri,license_id,
+          license_evidence_uri,attribution_text,redistribution_status,state,media_type,byte_size,
+          sha256,sri_sha256,sri_sha384,sri_sha512,object_key,retrieved_at,verified_at,
+          last_seen_upstream_at,created_at,updated_at)
+         VALUES (:id,'google-fonts','', 'Roboto','v30','Roboto-Regular.woff2','v30/Roboto-Regular.woff2',
+          'https://fonts.gstatic.com/s/roboto/v30/Roboto-Regular.woff2','OFL-1.1',
+          'https://github.com/google/fonts/blob/main/ofl/roboto/OFL.txt','Roboto font family; retain upstream OFL notices.',
+          'approved','available_verified','font/woff2',:bytes,:sha,:sri256,:sri384,:sri512,:object,
+          CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"
+    );
+    $fontInsert->execute([
+        'id'=>$fontId,'bytes'=>$fontObject['bytes'],'sha'=>$fontObject['sha256'],'object'=>$fontObject['sha256'],
+        'sri256'=>'sha256-'.base64_encode(hash('sha256',$fontBytes,true)),
+        'sri384'=>'sha384-'.base64_encode(hash('sha384',$fontBytes,true)),
+        'sri512'=>'sha512-'.base64_encode(hash('sha512',$fontBytes,true)),
+    ]);
+    $fontUrl='/fonts/google/Roboto/v30/Roboto-Regular.woff2';
+    $fontServed=$app->handle('GET',$fontUrl,$headers,'');
+    check($fontServed['status']===200, 'approved local Google Fonts WOFF2 must be publicly addressable');
+    check($fontServed['headers']['Content-Type']==='font/woff2' &&
+        $fontServed['internalRedirect']==='/_cdn_objects/'.$store->relativePathFor($fontObject['sha256']),
+        'Google Fonts delivery must use the private content-addressed WOFF2 object');
+    check($fontServed['headers']['Access-Control-Allow-Origin']==='*' &&
+        $fontServed['headers']['Cross-Origin-Resource-Policy']==='cross-origin',
+        'Google Fonts WOFF2 delivery must support cross-origin embedding');
+    $fontHead=$app->handle('HEAD',$fontUrl,$headers,'');
+    check($fontHead['status']===200 && $fontHead['internalRedirect']===$fontServed['internalRedirect'],
+        'Google Fonts WOFF2 HEAD must expose the same representation');
+    $fontWrongHost=$app->handle('GET',$fontUrl,['Host'=>'raasaad.ir'],'');
+    check($fontWrongHost['status']===421,'Google Fonts binary delivery must be restricted to the CDN hostname');
     $traversal=$app->handle('GET','/cdnjs/cdn-delivery-test/1.0.0/%2e%2e/private.js',$headers,'');
     check($traversal['status']===404, 'traversal paths must not resolve to artifacts');
 
