@@ -11,7 +11,7 @@ These files package the existing one-shot commands for a Linux host using system
 - Robots operator: `raasaad-resilience-operator`, owns a separate database identity and operator token.
 - Auditor: `raasaad-resilience-auditor`, can read objects through the shared group and has no network address families.
 
-The object-store group is the only shared data permission. Do not add the operator to it.
+The object-store auditor group is the only shared data permission: the worker owns the root and shard directories (0750/02750), objects are 0640, and the auditor receives read/traverse only. The audit service also mounts the object store read-only and has no network address families. Do not add the operator to the auditor group.
 
 ## Preconditions
 
