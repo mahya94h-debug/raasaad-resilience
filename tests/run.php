@@ -164,4 +164,7 @@ warcWriterTests();
 require __DIR__ . '/source_rate_slot_test.php';
 sourceRateSlotTests($pdo, $app, $auth);
 
+require __DIR__ . '/robots_refresh_test.php';
+robotsRefreshTests($pdo, $app, $auth);
+
 echo "Control-plane integration tests passed.\n";
