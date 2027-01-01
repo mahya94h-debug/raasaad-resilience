@@ -11,6 +11,7 @@ These files package the existing one-shot commands for a Linux host using system
 - Robots operator: `raasaad-resilience-operator`, owns a separate database identity and operator token.
 - Auditor: `raasaad-resilience-auditor`, can read objects through the shared group and has no network address families.
 - Indexer: `raasaad-resilience-indexer`, can read objects and write only the private CDXJ index directory; it has no network address families.
+- Restorer: `raasaad-resilience-restorer`, can read objects and write only to a private restore staging directory; it has no network address families.
 
 The object-store auditor group is the only shared data permission: the worker owns the root and shard directories (0750/02750), objects are 0640, and the auditor receives read/traverse only. The audit service also mounts the object store read-only and has no network address families. Do not add the operator to the auditor group.
 
@@ -39,6 +40,7 @@ install -o root -g raasaad-resilience-worker -m 0640 deploy/env/worker.env.examp
 install -o root -g raasaad-resilience-operator -m 0640 deploy/env/operator.env.example /etc/raasaad-resilience/operator.env
 install -o root -g raasaad-resilience-auditor -m 0640 deploy/env/audit.env.example /etc/raasaad-resilience/audit.env
 install -o root -g raasaad-resilience-indexer -m 0640 deploy/env/indexer.env.example /etc/raasaad-resilience/indexer.env
+install -o root -g raasaad-resilience-restorer -m 0640 deploy/env/restore.env.example /etc/raasaad-resilience/restore.env
 
 # Edit all four files locally. Replace every REPLACE_* value and the example hostname.
 # Do not put real secrets in Git, shell history, tickets or CI logs.
@@ -46,6 +48,7 @@ editor /etc/raasaad-resilience/worker.env
 editor /etc/raasaad-resilience/operator.env
 editor /etc/raasaad-resilience/audit.env
 editor /etc/raasaad-resilience/indexer.env
+editor /etc/raasaad-resilience/restore.env
 
 install -o root -g root -m 0644 deploy/systemd/*.service /etc/systemd/system/
 install -o root -g root -m 0644 deploy/systemd/*.timer /etc/systemd/system/
@@ -64,6 +67,7 @@ Check the actual deployment path and working directory before running the comman
 - Run the robots refresh with a low limit against staging and confirm required-robots sources remain fail-closed on unavailable responses.
 - Run the audit twice: clean store should return 0; a controlled test fixture with a corrupt object should return 2. Never create corruption in production data.
 - Run a CDXJ rebuild with a small chunk size on staging; verify record count, output SHA-256, sorted URL keys and preservation of the prior index when a WARC object is corrupt.
+- Run a restore drill against a staging WARC object; compare payload SHA-256 with the manifest and verify the resulting bundle is private and outside every document root.
 - Verify firewall rules, DNS, TLS, log collection, disk alerts and a restore drill.
 
 Only after all checks pass should an operator enable the timers:
@@ -81,8 +85,8 @@ systemctl list-timers 'raasaad-resilience-*'
 - Worker timer wakes every ~15 seconds; the service handles one lease and exits. Timer activations do not overlap an active oneshot service.
 - Robots refresh runs hourly with a maximum batch of 25.
 - Object audit runs weekly and is read-only. Exit 2 means anomalies were found; exit 1 means the audit could not execute.
-- Review `journalctl -u raasaad-resilience-worker.service`, `journalctl -u raasaad-resilience-robots.service`, `journalctl -u raasaad-resilience-audit.service` and `journalctl -u raasaad-resilience-indexer.service`. Do not log environment files or tokens.
+- Review `journalctl -u raasaad-resilience-worker.service`, `journalctl -u raasaad-resilience-robots.service`, `journalctl -u raasaad-resilience-audit.service` and `journalctl -u raasaad-resilience-indexer.service` and `journalctl -u 'raasaad-resilience-restore@*.service'`. Do not log environment files or tokens.
 - Disable timers before maintenance: `systemctl disable --now raasaad-resilience-worker.timer raasaad-resilience-robots.timer raasaad-resilience-audit.timer raasaad-resilience-indexer.timer`.
 - Never respond to an audit anomaly by deleting or rewriting objects automatically. Preserve the report and use a separately reviewed recovery procedure.
 
-The worker and operator units have network access by design. The auditor has only AF_UNIX and is not able to open network sockets. No public object-serving endpoint is provided by this package.
+The worker and operator units have network access by design. The auditor, indexer and restorer have only AF_UNIX and are not able to open network sockets. The restorer can write only to the private restore staging directory. No public object-serving endpoint is provided by this package.
