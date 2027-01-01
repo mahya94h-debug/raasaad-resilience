@@ -77,8 +77,8 @@ final class NpmPackageFileDeliveryService
         $digest=(string)$file['sha256'];
         $bytes=(int)$file['byte_size'];
         if(!preg_match('/^[a-f0-9]{64}$/D',$digest)||!hash_equals($digest,(string)$file['object_key'])||
-            $bytes<1||!$this->hasStrongIntegrity($file)||
-            !$this->store->verify($digest)||!$this->store->isPresent($digest,$bytes)) {
+            $bytes<1||!$this->store->verify($digest)||!$this->store->isPresent($digest,$bytes)||
+            !$this->hasStrongIntegrity($file,$digest)) {
             $this->quarantineMissingObject($file);
             return $this->json(503,['error'=>'package_file_temporarily_unavailable'],['Retry-After'=>'60']);
         }
@@ -135,13 +135,24 @@ final class NpmPackageFileDeliveryService
         );
     }
 
-    private function hasStrongIntegrity(array $file): bool
+    private function hasStrongIntegrity(array $file,string $digest): bool
     {
-        foreach(['sri_sha256'=>32,'sri_sha384'=>48,'sri_sha512'=>64] as $key=>$length) {
-            $value=(string)($file[$key]??'');
-            if(!preg_match('/^sha(?:256|384|512)-[A-Za-z0-9+\\/]+={0,2}$/D',$value)) return false;
-            $decoded=base64_decode(substr($value,strpos($value,'-')+1),true);
-            if($decoded===false||strlen($decoded)!==$length) return false;
+        $stream=$this->store->open($digest);
+        $contexts=['sha256'=>hash_init('sha256'),'sha384'=>hash_init('sha384'),'sha512'=>hash_init('sha512')];
+        try {
+            while(!feof($stream)) {
+                $chunk=fread($stream,65536);
+                if($chunk===false) return false;
+                if($chunk==='') continue;
+                foreach($contexts as $context) hash_update($context,$chunk);
+            }
+        } finally {
+            fclose($stream);
+        }
+        foreach($contexts as $algorithm=>$context) {
+            $key='sri_'.$algorithm;
+            $expected=$algorithm.'-'.base64_encode(hash_final($context,true));
+            if(!is_string($file[$key]??null)||!hash_equals($expected,(string)$file[$key])) return false;
         }
         return true;
     }
