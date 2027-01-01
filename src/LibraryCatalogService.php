@@ -59,8 +59,8 @@ final class LibraryCatalogService
         if ($rightsBasis !== 'open_license' && $licenseId !== null && $licenseId !== '') {
             return $this->response(422, ['error'=>'license_not_applicable']);
         }
-        if ($rightsBasis === 'explicit_authorization' && $rightsUrl === null) {
-            return $this->response(422, ['error'=>'authorization_evidence_url_required']);
+        if (in_array($rightsBasis, ['open_license','explicit_authorization'], true) && $rightsUrl === null) {
+            return $this->response(422, ['error'=>'rights_evidence_url_required']);
         }
 
         $subtitle = $this->optionalText($data, 'subtitle', 500);
@@ -194,7 +194,17 @@ final class LibraryCatalogService
             ]);
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) { $this->db->rollBack(); }
-            if ($e instanceof PDOException && (string) $e->getCode() === '23000') {
+            if ($e instanceof PDOException && ((string) $e->getCode() === '23000' ||
+                str_contains(strtolower($e->getMessage()), 'unique constraint'))) {
+                $lookup = $this->db->prepare('SELECT id, metadata_sha256, status FROM resilience_library_items WHERE provider = :provider AND external_id = :external');
+                $lookup->execute(['provider'=>$provider,'external'=>$externalId]);
+                $raced = $lookup->fetch();
+                if ($raced && hash_equals($raced['metadata_sha256'], $digest)) {
+                    return $this->response(200, [
+                        'id'=>$raced['id'],'status'=>$raced['status'],
+                        'metadataSha256'=>$digest,'unchanged'=>true,
+                    ]);
+                }
                 return $this->response(409, ['error'=>'catalog_item_conflict']);
             }
             throw $e;
