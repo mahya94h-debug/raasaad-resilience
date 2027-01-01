@@ -284,7 +284,7 @@ final class NpmPackageFileExtractionService
     {
         if($original===null) return;
         $query=$this->db->prepare(
-            "SELECT a.state,a.redistribution_status,a.package_name,a.version,a.sha256,a.object_key,a.license_id,
+            "SELECT a.state,a.redistribution_status,a.namespace,a.package_name,a.version,a.sha256,a.object_key,a.license_id,
                     a.license_evidence_uri,a.source_uri,p.policy_revision,p.enabled
              FROM resilience_cdn_artifacts a JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id
              WHERE a.id=:id"
