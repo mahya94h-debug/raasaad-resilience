@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Raasaad\\Resilience\\SafeHttpStreamFetcher;
+use Raasaad\Resilience\SafeHttpStreamFetcher;
 
 function safeHttpStreamFetcherTests(): void
 {
