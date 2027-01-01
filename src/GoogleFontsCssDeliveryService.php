@@ -43,13 +43,15 @@ final class GoogleFontsCssDeliveryService
             return $this->response(503,'font_metadata_unavailable',['Cache-Control'=>'no-store']);
         }
         $faces=$metadata['font_faces']??null;
-        if(!is_array($faces) || !array_is_list($faces) || count($faces)<1 || count($faces)>256) {
+        if(($metadata['family']??null)!==$family || ($metadata['css_sha256']??null)!==$cssHash ||
+            !is_array($faces) || !array_is_list($faces) || count($faces)<1 || count($faces)>256) {
             return $this->response(503,'font_metadata_unavailable',['Cache-Control'=>'no-store']);
         }
 
         $css='';
         foreach($faces as $face) {
-            if(!is_array($face) || !is_string($face['source_uri']??null) ||
+            if(!is_array($face) || ($face['family']??null)!==$family || ($face['format']??null)!=='woff2' ||
+                !is_string($face['source_uri']??null) ||
                 !is_string($face['style']??null) || !in_array($face['style'],['normal','italic','oblique'],true) ||
                 !is_string($face['weight']??null) || !preg_match('/^[0-9. ]{1,32}$/D',$face['weight']) ||
                 !is_string($face['display']??null) || !in_array($face['display'],['auto','block','swap','fallback','optional'],true) ||
@@ -109,7 +111,8 @@ final class GoogleFontsCssDeliveryService
             'ETag'=>$etag,
             'Content-Length'=>(string)strlen($css),
         ];
-        if(trim($this->header($headers,'if-none-match'))===$etag) {
+        $clientEtags=array_map('trim',explode(',',$this->header($headers,'if-none-match')));
+        if(in_array($etag,$clientEtags,true) || in_array('*',$clientEtags,true)) {
             return ['status'=>304,'headers'=>$responseHeaders,'body'=>''];
         }
         return ['status'=>200,'headers'=>$responseHeaders,'body'=>$method==='HEAD'?'':$css];
