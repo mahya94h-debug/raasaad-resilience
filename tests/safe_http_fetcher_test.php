@@ -70,6 +70,28 @@ function safeHttpFetcherTests(): void
         if ($e->getMessage()==='encoded traversal must be rejected in npm paths') { throw $e; }
     }
 
+    $agentCalls = [];
+    $agentFetcher = new SafeHttpFetcher(
+        static fn (string $host): array => ['93.184.216.34'],
+        static function (string $host,string $path,string $ip,int $maxBytes,array $headers=[]) use (&$agentCalls): array {
+            $agentCalls[]=$headers;
+            return ['status'=>200,'headers'=>[],'body'=>'ok'];
+        }
+    );
+    $agentFetcher->fetch('example.org','/',1024,false,[
+        'Accept: application/json',
+        'User-Agent: RaaSaaD-CDN-Mirror/1.0 (+https://raasaad.ir/)',
+    ]);
+    if (!in_array('User-Agent: RaaSaaD-CDN-Mirror/1.0 (+https://raasaad.ir/)', $agentCalls[0]??[], true)) {
+        throw new RuntimeException('safe fetcher must preserve a validated provider-specific User-Agent.');
+    }
+    try {
+        $agentFetcher->fetch('example.org','/',1024,false,["User-Agent: bad\r\nX-Evil: yes"]);
+        throw new RuntimeException('header injection must be rejected.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='header injection must be rejected.') { throw $e; }
+    }
+
     $crossOrigin = new SafeHttpFetcher(
         static fn (string $host): array => ['93.184.216.34'],
         static fn (): array => ['status'=>302, 'headers'=>['location'=>'https://other.example/robots.txt'], 'body'=>'']
