@@ -67,8 +67,16 @@ final class CaptureWorker
         } catch (Throwable) {
             return $this->reportFailure($captureId, $leaseToken, 'fetch_failed');
         }
-        if (!is_array($response) || ($response['status'] ?? 0) !== 200 || !is_string($response['body'] ?? null)) {
+        if (!is_array($response) || ($response['status'] ?? 0) !== 200 || !is_string($response['body'] ?? null) ||
+            !is_array($response['headers'] ?? null) || !is_string($response['finalUrl'] ?? null)) {
             return $this->reportFailure($captureId, $leaseToken, 'upstream_http_error');
+        }
+        try {
+            $archiveRecord = (new WarcResponseWriter())->encode(
+                $response['finalUrl'], $response['status'], $response['headers'], $response['body']
+            );
+        } catch (Throwable) {
+            return $this->reportFailure($captureId, $leaseToken, 'archive_format_failed');
         }
 
         $stream = fopen('php://temp', 'w+b');
@@ -76,7 +84,7 @@ final class CaptureWorker
             return $this->reportFailure($captureId, $leaseToken, 'storage_failed');
         }
         try {
-            $body = $response['body'];
+            $body = $archiveRecord;
             $offset = 0;
             $length = strlen($body);
             while ($offset < $length) {
