@@ -97,6 +97,24 @@ function libraryIndexOutboxTests(PDO $pdo): void
     if($cancelled['cancelled']!==1 || $purgeState->fetchColumn()!=='cancelled' || count($deleted)!==1){
         throw new RuntimeException('A purge tombstone must be cancelled when rights are re-approved before deletion.');
     }
+
+    $raceId=testLibraryUuid();
+    $pdo->prepare("INSERT INTO resilience_library_index_purge_outbox (id,item_id,document_id,status,attempts,available_at,created_at,updated_at) VALUES (:id,:item,:document,'pending',0,'2000-01-01T00:00:00+00:00',:now,:now)")
+        ->execute(['id'=>$raceId,'item'=>$item,'document'=>$success['document_id'],'now'=>$now]);
+    $pdo->prepare("UPDATE resilience_library_items SET status='rejected' WHERE id=:id")->execute(['id'=>$item]);
+    $racingPurger=new LibraryIndexPurgeWorker($pdo,static function(string $documentId) use ($pdo,$item,&$deleted): void {
+        $deleted[]=$documentId;
+        // Simulate rights re-approval while the remote DELETE is in flight.
+        $pdo->prepare("UPDATE resilience_library_items SET status='approved' WHERE id=:id")->execute(['id'=>$item]);
+    },30,3);
+    $racedPurge=$racingPurger->runOnce('test-library-purger-race',10);
+    $indexState=$pdo->prepare('SELECT status FROM resilience_library_index_outbox WHERE document_id=:id AND payload_sha256=:digest');
+    $indexState->execute(['id'=>$success['document_id'],'digest'=>$success['digest']]);
+    $docState=$pdo->prepare('SELECT index_status FROM resilience_library_text_documents WHERE id=:id');
+    $docState->execute(['id'=>$success['document_id']]);
+    if($racedPurge['deleted']!==1 || $indexState->fetchColumn()!=='pending' || $docState->fetchColumn()!=='pending'){
+        throw new RuntimeException('Re-approval during remote deletion must requeue the canonical text for indexing.');
+    }
 }
 
 function testLibraryUuid(): string
