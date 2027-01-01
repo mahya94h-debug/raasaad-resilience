@@ -89,7 +89,7 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [ ] Implement provider-specific license evidence, attribution and takedown policy records.
 - [ ] Implement bounded, resumable ingestion jobs with quotas, leases, rate limits and retry/backoff.
 - [x] Implement rights-gated cdnjs artifact ingestion with private quarantine, ClamAV fail-closed scanning, SRI verification and SHA-256 content-addressed storage.
-- [ ] Add bounded streaming npm tarball ingestion, gzip/tar validation without extraction, SRI verification and fail-closed malware scanning before any npm package download is enabled.
+- [x] Add bounded streaming npm tarball fetch and gzip/tar structural validation primitives (no extraction, no automatic downloads); integration with SRI, scanning, rights re-check and immutable publication remains pending.
 - [ ] Implement immutable npm tarball object publication and catalog-to-object integrity reconciliation.
 - [x] Add idempotent npm tarball candidate discovery with exact source and strong SRI checks; candidates remain rights-pending and no bytes are downloaded.
 - [x] Define portability, interoperability, migration rollback and independent-mirror exit guarantees.
