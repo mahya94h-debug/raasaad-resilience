@@ -34,6 +34,10 @@ final class CdnArtifactDeliveryService
             return $this->response(405,['error'=>'method_not_allowed'],['Allow'=>'GET, HEAD, OPTIONS']);
         }
         if ($method==='OPTIONS') { return $this->optionsResponse(); }
+        if (preg_match('/%(?:2f|5c|00|25)/i',$file)) {
+            return $this->response(404,['error'=>'not_found']);
+        }
+        $file=rawurldecode($file);
         if (!preg_match('/^[a-z0-9][a-z0-9._-]{0,199}$/D',$library) ||
             !preg_match('/^[0-9][A-Za-z0-9.+_-]{0,159}$/D',$version) ||
             !$this->validFilePath($file)) {
