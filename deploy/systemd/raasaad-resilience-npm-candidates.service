@@ -1,8 +1,5 @@
 [Unit]
 Description=RaaSaaD bounded npm tarball candidate discovery
-Wants=network-online.target
-After=network-online.target
-
 [Service]
 Type=oneshot
 User=raasaad-resilience-worker
