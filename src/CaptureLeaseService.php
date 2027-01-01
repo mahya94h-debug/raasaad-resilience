@@ -83,9 +83,9 @@ final class CaptureLeaseService
                 'path'=>$job['path'], 'tenantId'=>$job['tenant_id'], 'attempt'=>(int)$job['attempt_count'] + 1,
                 'leaseToken'=>$leaseToken, 'leaseExpiresAt'=>$expires,
             ]);
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             if ($this->db->inTransaction()) { $this->db->rollBack(); }
-            if ($e instanceof \\PDOException && str_contains(strtolower($e->getMessage()), 'locked')) {
+            if ($e instanceof \PDOException && str_contains(strtolower($e->getMessage()), 'locked')) {
                 return $this->response(409, ['error'=>'claim_race_retry']);
             }
             throw $e;
