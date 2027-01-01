@@ -72,6 +72,14 @@ The service also writes a transactional indexing outbox event keyed by document 
 
 PDF text extraction remains a separate task: it requires a sandboxed parser worker with CPU, memory, wall-clock and output ceilings before PDF-derived text can enter the same persistence pipeline. The outbox is deliberately decoupled from OpenSearch so indexing can be retried and reconciled without losing the canonical extracted text.
 
+## Search-index publication worker
+
+A one-shot library index worker claims indexing outbox events with per-event lease tokens, bounded leases and capped exponential retry. It rechecks current catalog approval, clean scan state, EPUB media type, source object integrity and extracted-text SHA-256 immediately before publishing. Superseded payload events are acknowledged without indexing stale text. A worker whose lease was replaced cannot acknowledge the event; a retry safely overwrites the same deterministic OpenSearch document ID.
+
+The OpenSearch adapter requires HTTPS, a readable CA certificate, peer and hostname verification, bounded timeouts and explicit indexer credentials. It creates a versioned private index with strict mappings and uses the bulk API. Per-item failures are retried; retry exhaustion is recorded as failed. Outbox completion and the local indexed state are committed atomically after a successful remote acknowledgement.
+
+The worker is intentionally one-shot and is not installed or enabled by this repository change. Operators must separately provision a least-privilege database identity, OpenSearch role limited to the designated library index, network egress rules, CA trust and monitoring. No reader-facing query API or original-file serving endpoint is included. The current implementation indexes EPUB-derived text only; PDF/OCR and language identification remain separate work.
+
 ## Remaining library work
 
 1. Implement bounded, provider-specific Open Library and Crossref connector adapters with retry/backoff, rate limits and provenance preservation.

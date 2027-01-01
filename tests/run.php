@@ -183,6 +183,9 @@ epubTextExtractorTests();
 
 require __DIR__ . '/library_text_persistence_test.php';
 libraryTextPersistenceTests($pdo);
+
+require __DIR__ . '/library_index_outbox_test.php';
+libraryIndexOutboxTests($pdo);
 robotsRefreshTests($pdo, $app, $auth);
 
 echo "Control-plane integration tests passed.\n";
