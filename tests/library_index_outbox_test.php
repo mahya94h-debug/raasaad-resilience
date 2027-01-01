@@ -72,6 +72,30 @@ function libraryIndexOutboxTests(PDO $pdo): void
     $state->execute(['id'=>$rights['event_id']]);
     if($blocked['failed']!==1 || $state->fetchColumn()!=='failed' || $called){throw new RuntimeException('Revoked rights must block outbound indexing before OpenSearch is called.');}
     $pdo->prepare("UPDATE resilience_library_items SET status='approved' WHERE id=:id")->execute(['id'=>$item]);
+
+    // Revocation tombstones delete indexed documents, but are cancelled if rights
+    // have been re-approved before the purge worker reaches the event.
+    $purgeId=testLibraryUuid();
+    $pdo->prepare("INSERT INTO resilience_library_index_purge_outbox (id,item_id,document_id,status,attempts,available_at,created_at,updated_at) VALUES (:id,:item,:document,'pending',0,'2000-01-01T00:00:00+00:00',:now,:now)")
+        ->execute(['id'=>$purgeId,'item'=>$item,'document'=>$success['document_id'],'now'=>$now]);
+    $deleted=[];
+    $purger=new \\Raasaad\\Resilience\\LibraryIndexPurgeWorker($pdo,static function(string $documentId) use (&$deleted): void {$deleted[]=$documentId;},30,3);
+    $pdo->prepare("UPDATE resilience_library_items SET status='rejected' WHERE id=:id")->execute(['id'=>$item]);
+    $purged=$purger->runOnce('test-library-purger',10);
+    $purgeState=$pdo->prepare('SELECT status FROM resilience_library_index_purge_outbox WHERE id=:id');$purgeState->execute(['id'=>$purgeId]);
+    if($purged['deleted']!==1 || $purgeState->fetchColumn()!=='done' || $deleted!==[$success['document_id']]){
+        throw new RuntimeException('Rights revocation must durably delete the indexed document.');
+    }
+
+    $cancelId=testLibraryUuid();
+    $pdo->prepare("INSERT INTO resilience_library_index_purge_outbox (id,item_id,document_id,status,attempts,available_at,created_at,updated_at) VALUES (:id,:item,:document,'pending',0,'2000-01-01T00:00:00+00:00',:now,:now)")
+        ->execute(['id'=>$cancelId,'item'=>$item,'document'=>$success['document_id'],'now'=>$now]);
+    $pdo->prepare("UPDATE resilience_library_items SET status='approved' WHERE id=:id")->execute(['id'=>$item]);
+    $cancelled=$purger->runOnce('test-library-purger-2',10);
+    $purgeState->execute(['id'=>$cancelId]);
+    if($cancelled['cancelled']!==1 || $purgeState->fetchColumn()!=='cancelled' || count($deleted)!==1){
+        throw new RuntimeException('A purge tombstone must be cancelled when rights are re-approved before deletion.');
+    }
 }
 
 function testLibraryUuid(): string
