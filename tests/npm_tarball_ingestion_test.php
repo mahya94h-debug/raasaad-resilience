@@ -103,7 +103,9 @@ function npmTarballIngestionTests(PDO $pdo): void
     }
 
     $retryId = '20000000-0000-4000-8000-000000000003';
-    $retry = $fetchService($retryId,'widget-retry','1.0.0',$goodBytes,$goodSri,
+    $retryBytes = $makeTarball('widget-retry','1.0.0');
+    $retrySri = 'sha512-' . base64_encode(hash('sha512',$retryBytes,true));
+    $retry = $fetchService($retryId,'widget-retry','1.0.0',$retryBytes,$retrySri,
         static function (string $path): array { throw new RuntimeException('clamd unavailable'); });
     try {
         $retry->ingest($retryId);
@@ -117,7 +119,9 @@ function npmTarballIngestionTests(PDO $pdo): void
     }
 
     $infectedId = '20000000-0000-4000-8000-000000000004';
-    $infected = $fetchService($infectedId,'widget-infected','1.0.0',$goodBytes,$goodSri,
+    $infectedBytes = $makeTarball('widget-infected','1.0.0');
+    $infectedSri = 'sha512-' . base64_encode(hash('sha512',$infectedBytes,true));
+    $infected = $fetchService($infectedId,'widget-infected','1.0.0',$infectedBytes,$infectedSri,
         static fn (string $path): array => ['status'=>'infected','engine'=>'test-clamav','version'=>'1.0']);
     try {
         $infected->ingest($infectedId);
