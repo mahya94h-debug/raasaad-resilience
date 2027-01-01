@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Raasaad\Resilience\App;
 use Raasaad\Resilience\ContentAddressedFilesystemStore;
 use Raasaad\Resilience\NpmPackageFileReviewService;
 
