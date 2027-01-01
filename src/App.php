@@ -98,7 +98,7 @@ final class App
                 }
                 $registry = new NpmRegistryReadService($this->db, new ContentAddressedFilesystemStore($objectRoot, true));
                 if (preg_match('#^/npm/([^/]+)/-/([^/]+)\\.tgz$#iD', $path, $npmTarballMatch)) {
-                    return $registry->tarball($npmTarballMatch[1], substr($npmTarballMatch[2], 0, -4), $method, $headers);
+                    return $registry->tarball($npmTarballMatch[1], $npmTarballMatch[2], $method, $headers);
                 }
                 if (preg_match('#^/npm/([^/]+)$#D', $path, $npmPackageMatch)) {
                     return $registry->package($npmPackageMatch[1], $method, $headers);
