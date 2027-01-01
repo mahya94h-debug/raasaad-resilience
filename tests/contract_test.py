@@ -65,7 +65,6 @@ class ArchiveContractTests(unittest.TestCase):
         for operation in (claim, complete, fail):
             self.assertIn('workerBearer', operation['security'][0])
         self.assertEqual(
-            SPEC['components']['schemas'] if False else
             claim['requestBody']['content']['application/json']['schema']['properties']['leaseSeconds']['minimum'],
             30
         )
