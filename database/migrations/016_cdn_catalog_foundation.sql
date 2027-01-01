@@ -36,8 +36,8 @@ CREATE TABLE IF NOT EXISTS resilience_cdn_artifacts (
     updated_at VARCHAR(40) NOT NULL,
     UNIQUE(provider_id, namespace, package_name, version, path),
     CHECK (sha256 IS NULL OR length(sha256) = 64),
-    CHECK (object_key IS NULL OR object_key = sha256),
-    CHECK (state != 'available_verified' OR (redistribution_status = 'approved' AND sha256 IS NOT NULL AND object_key = sha256 AND verified_at IS NOT NULL AND byte_size > 0))
+    CHECK (object_key IS NULL OR (sha256 IS NOT NULL AND object_key = sha256)),
+    CHECK (state != 'available_verified' OR (redistribution_status = 'approved' AND sha256 IS NOT NULL AND object_key = sha256 AND verified_at IS NOT NULL AND byte_size > 0 AND license_evidence_uri IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS resilience_cdn_artifacts_lookup_idx
     ON resilience_cdn_artifacts(provider_id, package_name, version, state);
