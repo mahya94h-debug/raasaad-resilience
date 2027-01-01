@@ -183,7 +183,7 @@ final class NpmPackageFileReviewService
         $authorization=$headers['authorization']??$headers['Authorization']??'';
         if(strlen($expected)<32||!is_string($authorization)||
             !preg_match('/^Bearer ([A-Za-z0-9._~+\/-]{32,512})$/D',$authorization,$match)) return '';
-        return hash_equals(hash('sha256',$expected),hash('sha256',$match[1]))?$match[1]:'';
+        return hash_equals(hash('sha256',$expected),hash('sha256',$match[1]))?hash('sha256',$match[1]):'';
     }
 
     private function response(int $status,array $body): array {return ['status'=>$status,'body'=>$body];}
