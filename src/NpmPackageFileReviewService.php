@@ -107,7 +107,6 @@ final class NpmPackageFileReviewService
                 !preg_match('/^[a-f0-9]{64}$/D',(string)$file['sha256'])||
                 !hash_equals((string)$file['sha256'],(string)$file['object_key'])||
                 (int)$file['byte_size']<1||trim((string)$file['scan_engine'])===''||trim((string)$file['scan_version'])===''||
-                !hash_equals((string)$file['sha256'],(string)$file['object_key'])||
                 !hash_equals((string)$file['parent_sha256'],(string)$file['parent_object_key'])||
                 !$this->store->verify((string)$file['sha256'])||
                 !$this->store->isPresent((string)$file['sha256'],(int)$file['byte_size'])||
