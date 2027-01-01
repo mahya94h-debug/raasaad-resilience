@@ -18,6 +18,12 @@ Returns only exact, rights-approved, locally verified artifacts from providers t
 
 Returns metadata only when the exact immutable coordinate exists. The response includes provider, normalized coordinate, exact version/ref, relative file path, availability state, media type, byte size, SHA-256, SRI (when applicable), license identifier/evidence URL, attribution, source provenance, retrieved-at and verification timestamp.
 
+### Read Google Fonts family availability
+
+`GET /v1/cdn/fonts/google/availability?family=<exact-family-name>`
+
+Returns up to ten latest CSS2 snapshots for an enabled family, with per-face style/weight/unicode-range and verified local availability. The generated `stylesheetUrl` is non-null only when every face in that exact snapshot is approved, verified, bound to the exact discovered upstream source and present in the private content-addressed store. The response never exposes upstream URLs or object-store paths. The endpoint is read-only and restricted to the CDN hostname.
+
 ### Read service coverage/status
 
 `GET /v1/cdn/status`
