@@ -134,6 +134,33 @@ function npmTarballIngestionTests(PDO $pdo): void
         throw new RuntimeException('infected npm tarball must be quarantined.');
     }
 
+    $revokedId = '20000000-0000-4000-8000-000000000006';
+    $revokedBytes = $makeTarball('widget-revoked','1.0.0');
+    $revokedSri = 'sha512-' . base64_encode(hash('sha512',$revokedBytes,true));
+    $revokedScanner = static function (string $path) use ($pdo,$revokedId): array {
+        $pdo->prepare("UPDATE resilience_cdn_artifacts SET state='withdrawn',redistribution_status='revoked' WHERE id=:id")
+            ->execute(['id'=>$revokedId]);
+        return ['status'=>'clean','engine'=>'test-clamav','version'=>'1.0'];
+    };
+    $revoked = $fetchService($revokedId,'widget-revoked','1.0.0',$revokedBytes,$revokedSri,$revokedScanner);
+    try {
+        $revoked->ingest($revokedId);
+        throw new RuntimeException('rights revoked during download must prevent publication.');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage() === 'rights revoked during download must prevent publication.') { throw $e; }
+    }
+    $rights = $pdo->prepare('SELECT state,redistribution_status FROM resilience_cdn_artifacts WHERE id=:id');
+    $rights->execute(['id'=>$revokedId]);
+    $rightsRow = $rights->fetch(PDO::FETCH_ASSOC);
+    if ($rightsRow['state'] !== 'withdrawn' || $rightsRow['redistribution_status'] !== 'revoked') {
+        throw new RuntimeException('rights revocation during transfer must remain authoritative.');
+    }
+    $published = $pdo->prepare("SELECT COUNT(*) FROM resilience_cdn_audit_events WHERE artifact_id=:id AND action='npm_tarball_ingested'");
+    $published->execute(['id'=>$revokedId]);
+    if ((int) $published->fetchColumn() !== 0) {
+        throw new RuntimeException('revoked npm artifact must not create a publication audit event.');
+    }
+
     $wrongManifestId = '20000000-0000-4000-8000-000000000005';
     $wrongManifestBytes = $makeTarball('not-the-catalog-package','1.0.0');
     $wrongManifestSri = 'sha512-' . base64_encode(hash('sha512',$wrongManifestBytes,true));
@@ -149,7 +176,7 @@ function npmTarballIngestionTests(PDO $pdo): void
         throw new RuntimeException('package manifest mismatch must quarantine the artifact.');
     }
 
-    $ids = [$goodId,$mismatchId,$retryId,$infectedId,$wrongManifestId];
+    $ids = [$goodId,$mismatchId,$retryId,$infectedId,$wrongManifestId,$revokedId];
     $marks = implode(',', array_fill(0,count($ids),'?'));
     $pdo->prepare('DELETE FROM resilience_cdn_audit_events WHERE artifact_id IN ('.$marks.')')->execute($ids);
     $pdo->prepare('DELETE FROM resilience_cdn_artifacts WHERE id IN ('.$marks.')')->execute($ids);
