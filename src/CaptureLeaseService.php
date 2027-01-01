@@ -41,7 +41,7 @@ final class CaptureLeaseService
             $terminalize->execute(['now'=>$now,'max_attempts'=>self::MAX_ATTEMPTS]);
 
             $candidate = $this->db->prepare(
-                "SELECT c.id, c.source_id, c.path, c.attempt_count, s.host, s.tenant_id, s.max_requests_per_minute
+                "SELECT c.id, c.source_id, c.path, c.attempt_count, s.host, s.tenant_id, s.max_requests_per_minute, s.robots_crawl_delay_seconds
                  FROM resilience_captures c
                  INNER JOIN resilience_sources s ON s.id = c.source_id
                  WHERE s.status = 'active'
@@ -78,7 +78,9 @@ final class CaptureLeaseService
                 $this->db->rollBack();
                 return $this->response(409, ['error'=>'claim_race_retry']);
             }
-            $interval = (int) ceil(60 / max(1, (int) $job['max_requests_per_minute']));
+            $sourceInterval = 60 / max(1, (int) $job['max_requests_per_minute']);
+            $robotsDelay = max(0.0, (float) ($job['robots_crawl_delay_seconds'] ?? 0));
+            $interval = (int) ceil(max($sourceInterval, $robotsDelay));
             $nextAllowed = gmdate('Y-m-d\\TH:i:s\\Z', time() + $interval);
             $reserve = $this->db->prepare(
                 "UPDATE resilience_sources SET next_request_at = :next_allowed
