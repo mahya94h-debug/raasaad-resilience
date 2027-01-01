@@ -180,4 +180,5 @@ function npmPackageFileReviewTests(PDO $pdo): void
         else @unlink($path);
     };
     $remove($root);
+    putenv('RESILIENCE_OBJECT_STORE_ROOT');
 }
