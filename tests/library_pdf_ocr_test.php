@@ -24,6 +24,7 @@ function libraryPdfOcrTests(PDO $pdo): void
     $page=0;
     $runner=static function(array $command,string $directory,array $limits) use (&$page,$png): array {
         $binary=basename($command[0]);
+        if($binary==='pdftotext'){return ['stdout'=>'','stderr'=>'','exit_code'=>0];}
         if($binary==='pdfinfo'){
             return ['stdout'=>"Title: OCR fixture\nPages: 2\n",'stderr'=>'','exit_code'=>0];
         }
@@ -62,6 +63,7 @@ function libraryPdfOcrTests(PDO $pdo): void
         ->execute(['id'=>$fileId,'item'=>$item,'sha'=>$object['sha256'],'bytes'=>$object['bytes'],'now'=>$now]);
     $persistRunner=static function(array $command,string $directory,array $limits) use ($png): array {
         $binary=basename($command[0]);
+        if($binary==='pdftotext'){return ['stdout'=>'','stderr'=>'','exit_code'=>0];}
         if($binary==='pdfinfo'){return ['stdout'=>"Pages: 2\n",'stderr'=>'','exit_code'=>0];}
         if($binary==='pdftoppm'){file_put_contents((string)end($command).'.png',$png);return ['stdout'=>'','stderr'=>'','exit_code'=>0];}
         if($binary==='tesseract'){return ['stdout'=>'OCR persisted text','stderr'=>'','exit_code'=>0];}
@@ -77,10 +79,22 @@ function libraryPdfOcrTests(PDO $pdo): void
 
     $renderCalled=false;
     $tooMany=new PdfOcrExtractor(maxPages:1,maxTotalWallSeconds:60,commandRunner:static function(array $command) use (&$renderCalled): array {
+        if(basename($command[0])==='pdftotext'){return ['stdout'=>'','stderr'=>'','exit_code'=>0];}
         if(basename($command[0])==='pdfinfo'){return ['stdout'=>"Pages: 2\n",'stderr'=>'','exit_code'=>0];}
         $renderCalled=true;return ['stdout'=>'','stderr'=>'','exit_code'=>0];
     });
     $blocked=false;
     try{$tooMany->extract($pdf,$work);}catch(RuntimeException){$blocked=true;}
     if(!$blocked || $renderCalled){throw new RuntimeException('OCR page-count ceiling must be enforced before rasterization.');}
+
+    $rasterCalled=false;
+    $textLayerGuard=new PdfOcrExtractor(commandRunner:static function(array $command) use (&$rasterCalled): array {
+        if(basename($command[0])==='pdftotext'){return ['stdout'=>'Existing searchable PDF text','stderr'=>'','exit_code'=>0];}
+        $rasterCalled=true;return ['stdout'=>"Pages: 1\n",'stderr'=>'','exit_code'=>0];
+    });
+    $textLayerBlocked=false;
+    try{$textLayerGuard->extract($pdf,$work);}catch(RuntimeException){$textLayerBlocked=true;}
+    if(!$textLayerBlocked || $rasterCalled){
+        throw new RuntimeException('OCR fallback must refuse PDFs that already contain a searchable text layer.');
+    }
 }
