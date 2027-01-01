@@ -22,7 +22,7 @@ final class App
     {
         $defaultDirectory = dirname(__DIR__) . '/var';
         if (!is_dir($defaultDirectory) && !mkdir($defaultDirectory, 0700, true) && !is_dir($defaultDirectory)) {
-            throw new \\RuntimeException('Database directory cannot be created.');
+            throw new \RuntimeException('Database directory cannot be created.');
         }
         $dsn = getenv('RESILIENCE_DB_DSN') ?: 'sqlite:' . $defaultDirectory . '/resilience.sqlite';
         $user = getenv('RESILIENCE_DB_USER') ?: null;
