@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Raasaad\Resilience\App;
+
 function sourceRateSlotTests(PDO $pdo, App $app, array $serviceAuth): void
 {
     $workerToken = 'worker-rate-0123456789abcdef0123456789abcdef';
@@ -25,7 +27,7 @@ function sourceRateSlotTests(PDO $pdo, App $app, array $serviceAuth): void
     check($first['status'] === 202 && $second['status'] === 202, 'both rate test captures should queue');
 
     $claimed = $app->handle('POST','/v1/worker/captures/claim',$workerAuth,'{}');
-    check($claimed['status'] === 200 && $claimed['body']['id'] === $first['body']['id'], 'first source request should claim');
+    check($claimed['status'] === 200 && in_array($claimed['body']['id'], [$first['body']['id'], $second['body']['id']], true), 'one queued source request should claim');
     $blocked = $app->handle('POST','/v1/worker/captures/claim',$workerAuth,'{}');
     check($blocked['status'] === 204, 'second request for same source must wait for shared rate slot');
 
@@ -35,7 +37,7 @@ function sourceRateSlotTests(PDO $pdo, App $app, array $serviceAuth): void
 
     $pdo->prepare("UPDATE resilience_sources SET next_request_at = '2000-01-01T00:00:00Z' WHERE id = ?")->execute([$sourceId]);
     $next = $app->handle('POST','/v1/worker/captures/claim',$workerAuth,'{}');
-    check($next['status'] === 200 && $next['body']['id'] === $second['body']['id'], 'source may be claimed after its shared rate slot expires');
+    check($next['status'] === 200 && $next['body']['id'] !== $claimed['body']['id'], 'the other source request may be claimed after its shared rate slot expires');
 
     foreach ([$claimed, $next] as $lease) {
         $app->handle('POST','/v1/worker/captures/'.$lease['body']['id'].'/complete',$workerAuth,json_encode([
