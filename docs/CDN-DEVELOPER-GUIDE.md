@@ -1,6 +1,6 @@
-# RaaSaaD CDN — developer guide (planned contract)
+# RaaSaaD CDN — developer guide
 
-Status: proposed documentation and URL shapes. Do not use these hostnames in production until DNS, TLS, artifact availability and service status are published by RaaSaaD.
+Status: cdnjs delivery and npm-compatible read-only registry routes are implemented in the repository. They are not production-live until DNS, TLS, Nginx routing, artifact availability, capacity and outage tests are completed.
 
 ## Why use the RaaSaaD mirror?
 
@@ -8,12 +8,14 @@ The mirror is intended to keep approved, version-pinned front-end dependencies a
 
 ## URL examples
 
-The following are illustrative route shapes, not a claim that the files are currently served:
+The following examples describe the implemented route shapes. They are not a claim that the service is live:
+
+```ini
+# .npmrc
+registry=https://cdn.raasaad.ir/npm/
+```
 
 ```html
-<!-- npm registry: configure this URL in .npmrc -->
-registry=https://cdn.raasaad.ir/npm/
-
 <!-- cdnjs library: exact version and file -->
 <link rel="stylesheet"
       href="https://cdn.raasaad.ir/cdnjs/bootstrap/5.3.3/css/bootstrap.min.css">
