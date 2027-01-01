@@ -18,6 +18,8 @@ final class NpmTarballIngestionService
     ];
 
     private PDO $db;
+    private string $quarantineRoot;
+    private $scanner;
 
     public function __construct(
         PDO $db,
