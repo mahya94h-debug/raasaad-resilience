@@ -56,3 +56,10 @@ A mirror cannot automatically replace external URLs already embedded in other we
 The cdnjs URL route is implemented in the control plane for the dedicated host `cdn.raasaad.ir`: `/cdnjs/<library>/<exact-version>/<file>`. It only serves entries in `available_verified` with approved redistribution rights and a matching content-addressed object key. Responses include ETag, bounded cache lifetime, CORS, cross-origin resource policy and `nosniff`. The body is handed to Nginx through an internal-only `X-Accel-Redirect`; the object directory must never be directly web-accessible.
 
 This is code in the repository, not a live service. DNS, TLS, a dedicated CDN virtual host, the Nginx internal-location include, object-store path alignment, load/range tests and production approval are still required. The npm URL example remains a proposed route until its connector and distribution mapping are implemented.
+
+
+## Live portal and catalog API
+
+The planned developer portal path is `https://cdn.raasaad.ir/guide/`. The initial read API is `GET /v1/cdn/search?q=<term>&provider=cdnjs&limit=50` and `GET /v1/cdn/status`. Search results contain only artifacts marked `available_verified` with approved redistribution rights. The status endpoint reports measured counts and bytes; it intentionally returns no coverage percentage until a denominator from observed site dependencies is available.
+
+The portal and API are committed to the repository but are not public until the CDN DNS, TLS and virtual host are provisioned and the deployment is explicitly approved.
