@@ -100,3 +100,10 @@ A provider being technically fetchable does not establish redistribution permiss
 - M6: production rollout only after explicit approval and measured capacity.
 
 This document describes a target. A checked milestone must correspond to merged code and passing CI; production readiness requires separate operational evidence.
+
+
+## First private ingestion implementation
+
+The initial cdnjs ingestion path is operator-rights-gated and one-shot. It downloads only an exact catalog artifact whose provider is enabled, whose redistribution status is approved and whose license evidence is present. It applies a 10 MiB hard ceiling, a conservative static-file extension/MIME allowlist, upstream SRI verification when supplied, fail-closed ClamAV scanning, and private SHA-256 content-addressed storage. It records the verified digest, byte size, MIME, SRI and audit event before marking the artifact available_verified.
+
+The object store and quarantine must be outside every web document root. This command does not expose a public serving endpoint and does not create a scheduled worker. Scanner outages fail closed and remain retryable; detected malware or integrity/type violations quarantine the artifact. Public delivery remains a separate release gate.
