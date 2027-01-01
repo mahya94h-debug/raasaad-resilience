@@ -8,6 +8,7 @@ Requires=clamav-daemon.service
 Type=oneshot
 User=raasaad-resilience-worker
 Group=raasaad-resilience-worker
+SupplementaryGroups=clamav
 WorkingDirectory=/opt/raasaad-resilience/current
 EnvironmentFile=/etc/raasaad-resilience/npm-ingestion.env
 ExecStart=/usr/bin/php /opt/raasaad-resilience/current/bin/ingest-npm-tarball-once.php --artifact-id=%i
