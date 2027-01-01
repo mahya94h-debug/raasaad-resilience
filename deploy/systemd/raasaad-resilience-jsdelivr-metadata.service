@@ -10,6 +10,7 @@ Type=oneshot
 User=raasaad-resilience-worker
 Group=raasaad-resilience-worker
 WorkingDirectory=/opt/raasaad-resilience/current
+ReadWritePaths=/var/lib/raasaad-resilience-control
 EnvironmentFile=/etc/raasaad-resilience/jsdelivr-metadata.env
 ExecStart=/usr/bin/php /opt/raasaad-resilience/current/bin/sync-jsdelivr-metadata-once.php --limit=5
 UMask=0027
