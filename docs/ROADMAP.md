@@ -91,7 +91,8 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [ ] Implement immutable object publication and catalog-to-object integrity reconciliation.
 - [x] Implement read-only cdnjs local delivery (GET/HEAD, conditional ETag, MIME, CORS, nosniff and bounded cache) through Nginx internal object redirects; no origin fallback.
 - [ ] Complete production range/load verification, purge propagation and immutable-cache policy for all providers.
-- [ ] Implement public catalog/search API, availability status and verified copy-ready snippets.
+- [x] Implement public verified catalog search API and measured status endpoint with no fabricated coverage percentage.
+- [x] Publish a Persian developer portal page with search, copy-ready URLs/SRI and migration guidance.
 - [ ] Implement developer portal and migration guidance for scripts, stylesheets, fonts, CSS assets and ESM dependency graphs.
 - [ ] Implement truthful coverage dashboards (catalog, artifact, observed dependency coverage, freshness and integrity denominators).
 - [ ] Complete outage-mode, load, abuse, rights-revocation, restore and security tests before any production approval.
