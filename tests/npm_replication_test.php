@@ -76,7 +76,7 @@ function npmReplicationTests(PDO $pdo): void
     $batchOne = $service->syncBatch(2);
     check($batchOne['processed'] === 2 && $batchOne['queued'] === 2 && $batchOne['last_seq'] === '2', 'npm follower should queue package IDs and advance to the feed sequence');
     $cursor = json_decode((string) $pdo->query("SELECT cursor FROM resilience_cdn_provider_sync_state WHERE provider_id = 'npm'")->fetchColumn(),true,8,JSON_THROW_ON_ERROR);
-    check(($cursor['since'] ?? null) === '2', 'npm follower must persist the opaque sequence checkpoint');
+    check(($cursor['since'] ?? null) === '2', 'npm follower must persist the sequence checkpoint as a string');
 
     $batchTwo = $service->syncBatch(2);
     check($batchTwo['processed'] === 1 && $batchTwo['deleted'] === 1 && $batchTwo['last_seq'] === '3', 'npm follower should record deletion events');
