@@ -97,5 +97,37 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertEqual(source['maxRequestsPerMinute']['maximum'], 30)
         self.assertEqual(source['retentionDays']['maximum'], 3650)
 
+    def test_systemd_runtime_isolated_and_hardened(self):
+        base = ROOT / 'deploy' / 'systemd'
+        worker = (base / 'raasaad-resilience-worker.service').read_text(encoding='utf-8')
+        operator = (base / 'raasaad-resilience-robots.service').read_text(encoding='utf-8')
+        audit = (base / 'raasaad-resilience-audit.service').read_text(encoding='utf-8')
+        for unit in (worker, operator, audit):
+            self.assertIn('NoNewPrivileges=yes', unit)
+            self.assertIn('ProtectSystem=strict', unit)
+            self.assertIn('ProtectHome=yes', unit)
+            self.assertIn('CapabilityBoundingSet=', unit)
+            self.assertIn('MemoryDenyWriteExecute=yes', unit)
+        self.assertIn('User=raasaad-resilience-worker', worker)
+        self.assertIn('ReadWritePaths=/var/lib/raasaad-resilience/objects', worker)
+        self.assertIn('User=raasaad-resilience-operator', operator)
+        self.assertIn('EnvironmentFile=/etc/raasaad-resilience/operator.env', operator)
+        self.assertIn('User=raasaad-resilience-auditor', audit)
+        self.assertIn('RestrictAddressFamilies=AF_UNIX', audit)
+        self.assertNotIn('AF_INET', audit)
+        self.assertNotIn('ReadWritePaths=', audit)
+        self.assertIn('ReadOnlyPaths=/var/lib/raasaad-resilience/objects', audit)
+
+    def test_runtime_secrets_are_examples_only_and_separated(self):
+        worker = (ROOT / 'deploy/env/worker.env.example').read_text(encoding='utf-8')
+        operator = (ROOT / 'deploy/env/operator.env.example').read_text(encoding='utf-8')
+        auditor = (ROOT / 'deploy/env/audit.env.example').read_text(encoding='utf-8')
+        self.assertIn('RESILIENCE_WORKER_TOKEN=REPLACE_', worker)
+        self.assertNotIn('RESILIENCE_OPERATOR_TOKEN', worker)
+        self.assertIn('RESILIENCE_OPERATOR_TOKEN=REPLACE_', operator)
+        self.assertNotIn('RESILIENCE_WORKER_TOKEN', operator)
+        self.assertNotIn('PASSWORD', auditor)
+        self.assertIn('RESILIENCE_OBJECT_STORE_ROOT=', auditor)
+
 if __name__ == '__main__':
     unittest.main()

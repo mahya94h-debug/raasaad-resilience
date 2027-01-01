@@ -43,3 +43,14 @@ Run `php bin/audit-object-store.php` with `RESILIENCE_OBJECT_STORE_ROOT` set to 
 ## Robots policy refresh
 
 Run `php bin/refresh-robots.php --limit=25` under the private control-plane identity with database settings and a dedicated `RESILIENCE_OPERATOR_TOKEN`. Successful 2xx/404/410 results are refreshed after 24 hours; unavailable responses retry after one hour and keep required-robots sources paused for new claims. Schedule the command with an external timer only after setting up monitoring for its JSON counters and failures. Do not reuse the worker or service token as the operator credential.
+
+
+## Hardened systemd runtime package
+
+The repository includes reviewed systemd templates for the one-shot capture worker, robots refresh and read-only object-store audit. They are deployment templates, not an installer and not evidence that any service is running. See [the deployment guide](../deploy/README.md).
+
+The templates use separate non-login identities for worker, operator and auditor. The worker can write only to the private object-store directory; the auditor receives read access through a dedicated group and runs with no network address families; the operator has its own environment file and database/operator credentials. Secrets must be provisioned locally and must never be committed.
+
+Before enabling timers, verify the control-plane endpoint, database permissions, object-store capacity, TLS trust, host firewall policy, alerting and rollback plan. The worker's systemd network-family restriction is not an egress destination allowlist: host firewall policy must independently permit DNS and the required HTTPS destinations while denying private, loopback, link-local and other prohibited destinations. SafeHttpFetcher performs address validation and IP pinning for capture requests, but does not replace host egress controls.
+
+Do not enable these units on the existing RaaSaaD search/crawler host without a separate capacity, isolation and security review. In particular, do not point the object store at a web document root or reuse production search/crawler credentials.

@@ -16,19 +16,24 @@ final class ContentAddressedFilesystemStore
 {
     private string $root;
 
-    public function __construct(string $root)
+    public function __construct(string $root, bool $readOnly = false)
     {
         if ($root === '' || str_contains($root, "\0")) {
             throw new RuntimeException('Invalid object-store root.');
         }
         $this->root = rtrim($root, DIRECTORY_SEPARATOR);
+        if ($readOnly) {
+            if (!is_dir($this->root) || is_link($this->root) || !is_readable($this->root)) {
+                throw new RuntimeException('Object-store root is missing, unsafe or unreadable.');
+            }
+            return;
+        }
         if (!is_dir($this->root) && !mkdir($this->root, 0700, true) && !is_dir($this->root)) {
             throw new RuntimeException('Object-store root cannot be created.');
         }
-        if (!is_writable($this->root)) {
-            throw new RuntimeException('Object-store root is not writable.');
+        if (is_link($this->root) || !is_writable($this->root)) {
+            throw new RuntimeException('Object-store root is unsafe or not writable.');
         }
-        @chmod($this->root, 0700);
     }
 
     /** @param resource $input @return array{sha256:string,bytes:int,created:bool} */
@@ -90,11 +95,10 @@ final class ContentAddressedFilesystemStore
 
         $digest = hash_final($hash);
         $directory = $this->root . DIRECTORY_SEPARATOR . substr($digest, 0, 2);
-        if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+        if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
             @unlink($temporary);
             throw new RuntimeException('Object shard cannot be created.');
         }
-        @chmod($directory, 0700);
         $destination = $directory . DIRECTORY_SEPARATOR . $digest;
 
         if (is_file($destination)) {
@@ -112,7 +116,7 @@ final class ContentAddressedFilesystemStore
             }
             throw new RuntimeException('Atomic object publication failed.');
         }
-        @chmod($destination, 0600);
+        @chmod($destination, 0640);
 
         return ['sha256' => $digest, 'bytes' => $bytes, 'created' => true];
     }

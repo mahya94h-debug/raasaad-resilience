@@ -27,6 +27,9 @@ try {
     storageCheck($first['bytes'] === strlen($payload), 'stored byte count must be exact');
     storageCheck($first['created'] === true, 'first write must create an immutable object');
     storageCheck($store->verify($first['sha256']), 'new object must pass integrity verification');
+    $objectPath = $root . '/' . substr($first['sha256'], 0, 2) . '/' . $first['sha256'];
+    storageCheck((fileperms($objectPath) & 0777) === 0640, 'published objects must be group-readable but not world-readable');
+    storageCheck((fileperms(dirname($objectPath)) & 0777) === 0750, 'object shards must be traversable by the read-only auditor only');
 
     $again = fopen('php://temp', 'w+b');
     fwrite($again, $payload);
