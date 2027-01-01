@@ -161,6 +161,10 @@ final class LibraryCatalogService
                         'operator'=>'system-connector','created'=>$now,
                     ]);
                 }
+                if ($existing['status'] !== 'pending_review') {
+                    // Invalidate prior indexed content when a previous decision is reopened.
+                    $this->queueIndexPurge((string) $existing['id'], $now);
+                }
                 $id = $existing['id'];
                 $status = 'pending_review';
                 $created = false;
@@ -288,6 +292,9 @@ final class LibraryCatalogService
                 'item'=>$itemId,'from'=>'pending_review','to'=>$to,'action'=>$action,
                 'reason'=>$reason,'operator'=>$operatorId,'created'=>$now,
             ]);
+            if ($to === 'rejected') {
+                $this->queueIndexPurge($itemId, $now);
+            }
             $this->db->commit();
             return $this->response(200, [
                 'id'=>$itemId,'status'=>$to,'reviewedAt'=>$now,
@@ -296,6 +303,29 @@ final class LibraryCatalogService
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) { $this->db->rollBack(); }
             throw $e;
+        }
+    }
+
+    /**
+     * Queue deletion for all extracted documents when an item's approval is revoked.
+     * This table is deliberately separate from the indexing outbox.
+     */
+    private function queueIndexPurge(string $itemId, string $now): void
+    {
+        $select = $this->db->prepare(
+            'SELECT d.id FROM resilience_library_text_documents d
+             INNER JOIN resilience_library_files f ON f.id=d.file_id
+             WHERE f.item_id=:item'
+        );
+        $select->execute(['item'=>$itemId]);
+        $insert = $this->db->prepare(
+            "INSERT INTO resilience_library_index_purge_outbox
+             (id,item_id,document_id,status,attempts,available_at,created_at,updated_at)
+             VALUES (:id,:item,:document,'pending',0,:available,:created,:updated)"
+        );
+        foreach ($select->fetchAll(PDO::FETCH_COLUMN) as $documentId) {
+            $insert->execute(['id'=>self::uuid(),'item'=>$itemId,'document'=>$documentId,
+                'available'=>$now,'created'=>$now,'updated'=>$now]);
         }
     }
 
