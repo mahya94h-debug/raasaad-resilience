@@ -423,6 +423,41 @@
         }
       }
     },
+    "/v1/operator/sources/{sourceId}/robots-policy": {
+      "post": {
+        "operationId": "ingestSourceRobotsPolicy",
+        "tags": ["Operator review"],
+        "security": [{"operatorBearer": []}],
+        "parameters": [{
+          "name": "sourceId",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "format": "uuid"}
+        }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["fetchStatus"],
+                "properties": {
+                  "fetchStatus": {"type": "string", "enum": ["available", "unavailable"]},
+                  "robotsTxt": {"type": "string", "maxLength": 12000, "description": "Required when fetchStatus is available; forbidden when unavailable."}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Parsed policy metadata stored"},
+          "401": {"description": "Operator authentication required"},
+          "404": {"description": "Source not found"},
+          "422": {"description": "Invalid policy document"}
+        }
+      }
+    },
     "/v1/operator/sources/{sourceId}/decision": {
       "post": {
         "operationId": "decideSourceReview",
