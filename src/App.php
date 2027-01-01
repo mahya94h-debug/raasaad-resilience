@@ -176,6 +176,12 @@ final class App
             if ($method === 'GET' && $path === '/v1/operator/sources/review-queue') {
                 return (new SourceReviewService($this->db))->queue($headers);
             }
+            if ($method === 'GET' && $path === '/v1/operator/npm/package-files/review-queue') {
+                return (new NpmPackageFileReviewService($this->db))->reviewQueue($query, $headers);
+            }
+            if ($method === 'POST' && preg_match('#^/v1/operator/npm/package-files/([0-9a-f-]{36})/decision$#iD', $path, $match)) {
+                return (new NpmPackageFileReviewService($this->db))->decide($match[1], $rawBody, $headers);
+            }
             if ($method === 'GET' && $path === '/v1/operator/cdn/review-queue') {
                 return (new CdnArtifactReviewService($this->db))->reviewQueue($headers);
             }
