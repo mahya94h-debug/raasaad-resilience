@@ -8,9 +8,9 @@ function cdnArtifactReviewTests(PDO $pdo, App $app): void
 {
     putenv('RESILIENCE_OPERATOR_TOKEN=operator-test-token-for-cdn-review-0001');
     $operator = ['Authorization'=>'Bearer operator-test-token-for-cdn-review-0001'];
-    $unauthorized = $app->handle('GET','/v1/operator/cdn/review-queue',[]);
+    $unauthorized = $app->handle('GET','/v1/operator/cdn/review-queue',[],'');
     check($unauthorized['status'] === 401, 'CDN rights review queue requires operator credentials');
-    $queue = $app->handle('GET','/v1/operator/cdn/review-queue',$operator);
+    $queue = $app->handle('GET','/v1/operator/cdn/review-queue',$operator,'');
     check($queue['status'] === 200 && count($queue['body']['data']) === 3, 'operator can inspect discovered CDN artifacts');
 
     $artifact = $queue['body']['data'][0];
