@@ -113,7 +113,6 @@ final class GoogleFontsAvailabilityService
 
     private function response(int $status,array $body): array
     {
-        return ['status'=>$status,'headers'=>['Content-Type'=>'application/json; charset=utf-8','Cache-Control'=>'no-store'],
-            'body'=>json_encode($body,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)];
+        return ['status'=>$status,'headers'=>['Content-Type'=>'application/json; charset=utf-8','Cache-Control'=>'no-store'],'body'=>$body];
     }
 }
