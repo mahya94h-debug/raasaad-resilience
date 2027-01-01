@@ -125,7 +125,7 @@ final class LibraryTextPersistenceService
                          ON CONFLICT(file_id,extractor_version,source_path) DO UPDATE SET
                          ordinal=excluded.ordinal,text_content=excluded.text_content,
                          character_count=excluded.character_count,script_hint=excluded.script_hint,
-                         content_sha256=excluded.content_sha256,index_status='pending',updated_at=excluded.updated_at"
+                         content_sha256=excluded.content_sha256,index_status=CASE WHEN resilience_library_text_documents.content_sha256<>excluded.content_sha256 THEN 'pending' ELSE resilience_library_text_documents.index_status END,updated_at=excluded.updated_at"
                     );
                     $upsert->execute([
                         'id'=>$id,'file'=>$fileId,'version'=>self::EXTRACTOR_VERSION,
