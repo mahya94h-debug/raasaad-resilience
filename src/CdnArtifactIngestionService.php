@@ -68,7 +68,8 @@ final class CdnArtifactIngestionService
                     sri_sha256,sri_sha384,sri_sha512
              FROM resilience_cdn_artifacts
              WHERE id=:id AND state='eligible_pending_ingestion' AND redistribution_status='approved'
-               AND license_evidence_uri IS NOT NULL"
+               AND license_evidence_uri IS NOT NULL
+               AND EXISTS (SELECT 1 FROM resilience_cdn_providers p WHERE p.provider_id=resilience_cdn_artifacts.provider_id AND p.enabled=1)"
         );
         $stmt->execute(['id'=>$artifactId]);
         $artifact=$stmt->fetch();
@@ -192,12 +193,12 @@ final class CdnArtifactIngestionService
 
     private function contentTypeAllowed(string $extension,string $actual): bool
     {
-        if ($actual==='application/octet-stream') { return true; }
+        if ($actual==='application/octet-stream') { return in_array($extension,['woff','woff2','ttf','otf','eot','wasm','png','jpg','jpeg','gif','webp','avif'],true); }
         $expected=self::MIME_BY_EXTENSION[$extension];
         if ($actual===$expected) { return true; }
         return match ($extension) {
-            'js','mjs','cjs' => in_array($actual,['text/javascript','application/x-javascript','text/plain'],true),
-            'css' => $actual==='text/plain',
+            'js','mjs','cjs' => in_array($actual,['text/javascript','application/x-javascript'],true),
+            'css' => false,
             'woff' => $actual==='application/font-woff',
             'map','json' => $actual==='text/plain',
             default => false,
