@@ -168,7 +168,7 @@ require __DIR__ . '/robots_refresh_test.php';
 
 require __DIR__ . '/cdnjs_catalog_connector_test.php';
 require __DIR__ . '/cdnjs_catalog_sync_test.php';
-cdnCatalogSyncTests($pdo);
+cdnjsCatalogSyncTests($pdo);
 
 cdnjsCatalogConnectorTests();
 
