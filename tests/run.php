@@ -29,6 +29,10 @@ $claim = $app->handle('POST', '/v1/tenants/42/site-claims', $auth, json_encode([
 check($claim['status'] === 201, 'tenant should be able to create a domain claim');
 check($claim['body']['status'] === 'pending_verification', 'new claim must await DNS proof');
 $claimId = $claim['body']['id'];
+$claimList = $app->handle('GET', '/v1/tenants/42/site-claims', $auth, '');
+check($claimList['status'] === 200 && count($claimList['body']['data']) === 1, 'tenant can list its own site claims');
+$otherClaimList = $app->handle('GET', '/v1/tenants/43/site-claims', $auth, '');
+check($otherClaimList['status'] === 200 && $otherClaimList['body']['data'] === [], 'tenant list must not include another tenant claims');
 $claimPath = '/v1/tenants/42/site-claims/' . $claimId;
 $notVerified = $app->handle('POST', $claimPath . '/verify', $auth, '');
 check($notVerified['status'] === 422, 'claim must not verify without the exact DNS TXT token');
