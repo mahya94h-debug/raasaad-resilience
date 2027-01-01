@@ -215,26 +215,26 @@ final class NpmTarballValidator
                     throw new RuntimeException('npm extraction could not allocate a private quarantine file.');
                 }
                 @chmod($temporary,0600);
-                $output=@fopen($temporary,'wb');
-                if($output===false) { @unlink($temporary); throw new RuntimeException('npm extraction quarantine file cannot be opened.'); }
                 try {
-                    $remaining=$size;
-                    while($remaining>0) {
-                        $chunk=gzread($stream,min(65536,$remaining));
-                        if($chunk===false || $chunk==='') throw new RuntimeException('npm extraction encountered a truncated file member.');
-                        $offset=0;$length=strlen($chunk);
-                        while($offset<$length) {
-                            $written=fwrite($output,substr($chunk,$offset));
-                            if($written===false || $written===0) throw new RuntimeException('npm extraction could not write a quarantine chunk.');
-                            $offset+=$written;
+                    $output=@fopen($temporary,'wb');
+                    if($output===false) throw new RuntimeException('npm extraction quarantine file cannot be opened.');
+                    try {
+                        $remaining=$size;
+                        while($remaining>0) {
+                            $chunk=gzread($stream,min(65536,$remaining));
+                            if($chunk===false || $chunk==='') throw new RuntimeException('npm extraction encountered a truncated file member.');
+                            $offset=0;$length=strlen($chunk);
+                            while($offset<$length) {
+                                $written=fwrite($output,substr($chunk,$offset));
+                                if($written===false || $written===0) throw new RuntimeException('npm extraction could not write a quarantine chunk.');
+                                $offset+=$written;
+                            }
+                            $remaining-=$length;
                         }
-                        $remaining-=$length;
+                        if(!fflush($output) || filesize($temporary)!==$size) throw new RuntimeException('npm extraction quarantine file size mismatch.');
+                    } finally {
+                        fclose($output);
                     }
-                    if(!fflush($output) || filesize($temporary)!==$size) throw new RuntimeException('npm extraction quarantine file size mismatch.');
-                } finally {
-                    fclose($output);
-                }
-                try {
                     $onFile($relative,$temporary,$size);
                 } finally {
                     if(is_file($temporary) && !is_link($temporary)) @unlink($temporary);
