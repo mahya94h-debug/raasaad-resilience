@@ -70,7 +70,7 @@ function libraryPdfIntakeTests(PDO $pdo): void
     catch (RuntimeException $e) { if ($e->getMessage() === 'Unavailable scanner must fail closed.') { throw $e; } }
     finally { fclose($offlineInput); }
 
-    foreach ([['x.pdf','application/pdf'],['file.exe','application/pdf'],['file.pdf','application/octet-stream']] as [$name,$mime]) {
+    foreach ([['../x.pdf','application/pdf'],['file.exe','application/pdf'],['file.pdf','application/octet-stream']] as [$name,$mime]) {
         $invalid = fopen('php://temp','w+b'); fwrite($invalid,$pdf); rewind($invalid);
         try { $service->ingest((string)$item,$invalid,$name,$mime); throw new RuntimeException('Unsafe file declaration must be rejected.'); }
         catch (RuntimeException $e) { if ($e->getMessage() === 'Unsafe file declaration must be rejected.') { throw $e; } }
