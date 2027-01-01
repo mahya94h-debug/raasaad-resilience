@@ -61,6 +61,7 @@ final class NpmPackageFileExtractionService
         if(!flock($quotaLock,LOCK_EX)) {fclose($quotaLock);flock($lock,LOCK_UN);fclose($lock);throw new RuntimeException('Cannot acquire npm extraction quota lock.');}
         $archivePath=null;
         $runStarted=false;
+        $parent=null;
         $counters=['files_seen'=>0,'files_stored'=>0,'files_skipped'=>0,'bytes_stored'=>0];
         try {
             $parent=$this->loadEligibleParent($artifactId);
@@ -199,9 +200,8 @@ final class NpmPackageFileExtractionService
                 (string)$parent['version']
             );
 
-            $fresh=$this->loadEligibleParent($artifactId);
-            if(!$fresh) {
-                $this->quarantineFilesIfParentRightsRevoked($artifactId);
+            if(!$this->parentStillEligible($artifactId,$parent)) {
+                $this->quarantineFilesIfParentRightsRevoked($artifactId,$parent);
                 $this->db->prepare(
                     "UPDATE resilience_npm_package_files SET state='quarantined',redistribution_status='revoked',updated_at=:updated
                      WHERE parent_artifact_id=:id AND state='pending_rights_review'"
@@ -228,7 +228,7 @@ final class NpmPackageFileExtractionService
                 $counters+['status'=>$status,'quota_reached'=>$quotaReached]);
             return ['status'=>$status]+$counters;
         } catch(Throwable $e) {
-            $this->quarantineFilesIfParentRightsRevoked($artifactId);
+            $this->quarantineFilesIfParentRightsRevoked($artifactId,is_array($parent)?$parent:null);
             if($runStarted) {
                 $now=gmdate('c');
                 $this->db->prepare(
@@ -278,16 +278,29 @@ final class NpmPackageFileExtractionService
         return true;
     }
 
-    private function quarantineFilesIfParentRightsRevoked(string $artifactId): void
+    private function quarantineFilesIfParentRightsRevoked(string $artifactId,?array $original): void
     {
-        $query=$this->db->prepare('SELECT state,redistribution_status FROM resilience_cdn_artifacts WHERE id=:id');
+        if($original===null) return;
+        $query=$this->db->prepare(
+            "SELECT a.state,a.redistribution_status,a.package_name,a.version,a.sha256,a.object_key,a.license_id,
+                    a.license_evidence_uri,a.source_uri,p.policy_revision,p.enabled
+             FROM resilience_cdn_artifacts a JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id
+             WHERE a.id=:id"
+        );
         $query->execute(['id'=>$artifactId]);
-        $parent=$query->fetch();
-        if(!$parent || $parent['state']==='available_verified' && $parent['redistribution_status']==='approved') return;
+        $current=$query->fetch();
+        if(!$current) return;
+        $rightsValid=$current['state']==='available_verified' && $current['redistribution_status']==='approved';
+        $metadataChanged=false;
+        foreach(['package_name','version','sha256','object_key','license_id','license_evidence_uri','source_uri','policy_revision'] as $field) {
+            if(!hash_equals((string)($original[$field]??''),(string)($current[$field]??''))) $metadataChanged=true;
+        }
+        if($rightsValid && !$metadataChanged) return;
+        $redistribution=$rightsValid?'pending':'revoked';
         $this->db->prepare(
-            "UPDATE resilience_npm_package_files SET state='quarantined',redistribution_status='revoked',updated_at=:updated
+            "UPDATE resilience_npm_package_files SET state='quarantined',redistribution_status=:rights,updated_at=:updated
              WHERE parent_artifact_id=:id AND state='pending_rights_review'"
-        )->execute(['updated'=>gmdate('c'),'id'=>$artifactId]);
+        )->execute(['rights'=>$redistribution,'updated'=>gmdate('c'),'id'=>$artifactId]);
     }
 
     private function materializeParentArchive(array $parent): string
