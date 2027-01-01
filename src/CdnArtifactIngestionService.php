@@ -85,7 +85,7 @@ final class CdnArtifactIngestionService
         }
         $path=(string)($parts['path']??'/');
         if (isset($parts['query'])) { $path.='?'.$parts['query']; }
-        $response=$this->fetcher->fetch(strtolower((string)$parts['host']),$path,$this->maxBytes);
+        $response=$this->fetcher->fetch(strtolower((string)$parts['host']),$path,$this->maxBytes,(string)$artifact['provider_id']==='npm');
         if ($response['status']!==200) {
             throw new RuntimeException('CDN upstream returned a non-success status.');
         }
