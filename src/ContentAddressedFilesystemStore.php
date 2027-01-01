@@ -137,7 +137,69 @@ final class ContentAddressedFilesystemStore
             return false;
         }
         $path = $this->pathFor($sha256);
-        return is_file($path) && hash_equals($sha256, (string) hash_file('sha256', $path));
+        return is_file($path) && !is_link($path) && hash_equals($sha256, (string) hash_file('sha256', $path));
+    }
+
+
+    /**
+     * Read-only integrity audit. No object is deleted or repaired.
+     *
+     * @return array{objects:int,verified:int,corrupt:int,unexpected:int,bytes:int,anomalies:list<string>}
+     */
+    public function audit(): array
+    {
+        if (!is_dir($this->root) || is_link($this->root)) {
+            throw new RuntimeException('Object-store root is missing or is a symlink.');
+        }
+        $objects = 0;
+        $verified = 0;
+        $corrupt = 0;
+        $unexpected = 0;
+        $bytes = 0;
+        $anomalies = [];
+        $record = static function (string $message) use (&$anomalies): void {
+            if (count($anomalies) < 100) {
+                $anomalies[] = $message;
+            }
+        };
+
+        foreach (new \DirectoryIterator($this->root) as $shard) {
+            if ($shard->isDot()) {
+                continue;
+            }
+            $shardName = $shard->getFilename();
+            if ($shard->isLink() || !$shard->isDir() || !preg_match('/^[a-f0-9]{2}$/D', $shardName)) {
+                $unexpected++;
+                $record('unexpected-root-entry:' . $shardName);
+                continue;
+            }
+            foreach (new \DirectoryIterator($shard->getPathname()) as $object) {
+                if ($object->isDot()) {
+                    continue;
+                }
+                $name = $object->getFilename();
+                if ($object->isLink() || !$object->isFile() ||
+                    !preg_match('/^[a-f0-9]{64}$/D', $name) || !str_starts_with($name, $shardName)) {
+                    $unexpected++;
+                    $record('unexpected-shard-entry:' . $shardName . '/' . $name);
+                    continue;
+                }
+                $objects++;
+                $size = $object->getSize();
+                $bytes += $size;
+                $actual = @hash_file('sha256', $object->getPathname());
+                if (!is_string($actual) || !hash_equals($name, $actual)) {
+                    $corrupt++;
+                    $record('digest-mismatch:' . $name);
+                } else {
+                    $verified++;
+                }
+            }
+        }
+        return [
+            'objects'=>$objects, 'verified'=>$verified, 'corrupt'=>$corrupt,
+            'unexpected'=>$unexpected, 'bytes'=>$bytes, 'anomalies'=>$anomalies,
+        ];
     }
 
     private function pathFor(string $sha256): string
