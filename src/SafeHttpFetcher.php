@@ -108,6 +108,7 @@ final class SafeHttpFetcher
         $headers = [];
         $status = 0;
         $overflow = false;
+        $headerBytes = 0;
         $pinnedAddress = str_contains($ip, ':') ? '[' . $ip . ']' : $ip;
         $resolve = $host . ':443:' . $pinnedAddress;
         curl_setopt_array($curl, [
@@ -128,9 +129,12 @@ final class SafeHttpFetcher
             CURLOPT_FRESH_CONNECT => true,
             CURLOPT_FORBID_REUSE => true,
             CURLOPT_HTTPGET => true,
+            CURLOPT_USERAGENT => 'RaaSaaD-Crawler/1.0',
             CURLOPT_HTTPHEADER => ['Accept: text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.1', 'Connection: close'],
-            CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$headers, &$status): int {
+            CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$headers, &$status, &$headerBytes): int {
                 $length = strlen($line);
+                $headerBytes += $length;
+                if ($headerBytes > 32768) { return 0; }
                 if (preg_match('~^HTTP/\S+\s+(\d{3})~i', trim($line), $match)) {
                     $status = (int) $match[1];
                     $headers = [];
