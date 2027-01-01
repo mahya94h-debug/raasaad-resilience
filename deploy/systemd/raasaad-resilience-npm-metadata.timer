@@ -1,0 +1,12 @@
+[Unit]
+Description=Schedule bounded npm package metadata ingestion batches
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+RandomizedDelaySec=30s
+AccuracySec=1s
+Unit=raasaad-resilience-npm-metadata.service
+
+[Install]
+WantedBy=timers.target
