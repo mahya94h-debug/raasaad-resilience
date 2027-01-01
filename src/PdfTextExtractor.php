@@ -199,11 +199,17 @@ final class PdfTextExtractor
     private function normalize(string $text): string
     {
         $text=str_replace(["\r\n","\r"],"\n",$text);
-        $text=preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u',' ',$text);
-        $text=preg_replace('/[\p{Z}\t ]+/u',' ',$text);
-        $text=preg_replace('/ *\n */u',"\n",$text);
-        $text=preg_replace('/\n{3,}/u',"\n\n",$text);
-        if(!is_string($text)){throw new RuntimeException('PDF text normalization failed.');}
+        $patterns=[
+            '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u'=>' ',
+            '/[\p{Z}\t ]+/u'=>' ',
+            '/ *\n */u'=>"\n",
+            '/\n{3,}/u'=>"\n\n",
+        ];
+        foreach($patterns as $pattern=>$replacement){
+            $normalized=preg_replace($pattern,$replacement,$text);
+            if(!is_string($normalized)){throw new RuntimeException('PDF text normalization failed.');}
+            $text=$normalized;
+        }
         return trim($text);
     }
 
