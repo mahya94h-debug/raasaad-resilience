@@ -23,14 +23,15 @@ Set:
 Run with a dedicated restorer identity that can read the object store but can write only to the staging directory:
 
 ```sh
-php bin/restore-warc.php <64-character-lowercase-object-sha256>
+OBJECT_SHA256='replace-with-the-exact-lowercase-object-sha256'
+php bin/restore-warc.php "$OBJECT_SHA256"
 ```
 
 With the supplied systemd template, start a one-shot restore by exact object digest:
 
 ```sh
-systemctl start raasaad-resilience-restore@<64-character-lowercase-object-sha256>.service
-journalctl -u raasaad-resilience-restore@<64-character-lowercase-object-sha256>.service
+systemctl start "raasaad-resilience-restore@${OBJECT_SHA256}.service"
+journalctl -u "raasaad-resilience-restore@${OBJECT_SHA256}.service"
 ```
 
 The service has no network address families, mounts the object store read-only, and can write only to the private restore staging directory. The instance digest is validated again by the PHP command. Do not start it with a value copied from an untrusted shell or request without first confirming it is the intended lowercase SHA-256 object ID.
