@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="راهنمای توسعه‌دهندگان CDN رصد؛ استفاده از کتابخانه‌های وب نسخه‌دار از زیرساخت داخلی ایران.">
+  <meta name="theme-color" content="#111827">
+  <title>CDN رصد | راهنمای توسعه‌دهندگان</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#111c2f;--line:#26364d;--text:#edf3fb;--muted:#a9b8cb;--accent:#69d2b2;--blue:#8eb7ff}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0%,#1a3150 0,transparent 36%),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif;line-height:1.85}
+    a{color:var(--blue)}.wrap{max-width:1080px;margin:auto;padding:28px 20px 70px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding-bottom:18px}.brand{font-weight:800;font-size:20px;letter-spacing:.3px}.brand span{color:var(--accent)}.lang{color:var(--muted);font-size:13px}
+    .hero{padding:58px 0 34px}.eyebrow{color:var(--accent);font-size:13px;font-weight:700}.hero h1{font-size:clamp(30px,5vw,48px);line-height:1.35;margin:12px 0}.hero p{color:var(--muted);max-width:760px;margin:0;font-size:17px}
+    .status{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--line);background:#101b2c;padding:7px 13px;border-radius:999px;margin-top:20px;font-size:13px}.dot{width:8px;height:8px;border-radius:50%;background:#e5b85c}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0}.panel{background:linear-gradient(145deg,#142238,#101a2b);border:1px solid var(--line);border-radius:18px;padding:22px}.panel h2{margin:0 0 8px;font-size:20px}.muted{color:var(--muted)}.metric{font-size:27px;font-weight:800;color:var(--accent);direction:ltr;text-align:right}.small{font-size:12px;color:var(--muted)}
+    .search{display:flex;gap:10px;margin-top:18px}.search input,.search select{min-width:0;background:#0b1525;border:1px solid #354760;color:var(--text);border-radius:10px;padding:12px;font:inherit}.search input{flex:1}.search button,.copy{border:0;border-radius:10px;background:var(--accent);color:#082019;font-weight:800;padding:10px 18px;font:inherit;cursor:pointer}.results{display:grid;gap:12px;margin-top:16px}.result{border:1px solid var(--line);border-radius:14px;padding:16px;background:#0d192a}.result-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.result strong{font-size:17px}.tag{font-size:12px;color:var(--accent)}.url{direction:ltr;text-align:left;overflow-wrap:anywhere;background:#08111e;border:1px solid #24344a;border-radius:8px;padding:10px;margin:10px 0;font:13px Consolas,monospace}.snippet{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;background:#08111e;border:1px solid #24344a;border-radius:8px;padding:12px;font:12px Consolas,monospace;color:#c5d8f4}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.copy{font-size:12px;padding:6px 12px}.copy.secondary{background:#263c58;color:var(--text)}.section{margin-top:42px}.section h2{font-size:24px}.steps{counter-reset:step;display:grid;gap:10px}.step{background:#101b2c;border:1px solid var(--line);border-radius:12px;padding:14px 16px}.step:before{counter-increment:step;content:counter(step);display:inline-grid;place-items:center;background:#203d52;color:var(--accent);width:27px;height:27px;border-radius:50%;margin-left:10px;font-weight:700}
+    code{direction:ltr;unicode-bidi:isolate;color:#b9d1ff;font-family:Consolas,monospace}.codeblock{direction:ltr;text-align:left;overflow:auto;background:#08111e;border:1px solid #24344a;border-radius:12px;padding:16px;color:#c5d8f4;font:13px/1.7 Consolas,monospace}
+    footer{margin-top:54px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+    @media(max-width:720px){.grid{grid-template-columns:1fr}.search{flex-wrap:wrap}.search input{flex-basis:100%}.hero{padding-top:38px}.wrap{padding-inline:14px}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">RaaSaaD <span>CDN</span></div>
+    <div class="lang">راهنمای توسعه‌دهندگان · نسخه اولیه</div>
+  </header>
+
+  <section class="hero">
+    <div class="eyebrow">زیرساخت توزیع محتوای وب در داخل کشور</div>
+    <h1>وابستگی‌های وب‌سایتت را از رصد دریافت کن.</h1>
+    <p>کاتالوگ نسخه‌دار کتابخانه‌های JavaScript، CSS و فایل‌های ثابت؛ با منشأ مشخص، بررسی مجوز، صحت‌سنجی و تحویل از ذخیره‌سازی داخلی. هدف، حفظ دسترسی وب‌سایت‌ها هنگام اختلال اینترنت بین‌الملل است.</p>
+    <div class="status"><span class="dot" id="status-dot"></span><span id="status-text">در حال بررسی وضعیت کاتالوگ…</span></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>وضعیت کاتالوگ</h2>
+      <div class="metric" id="available-count">—</div>
+      <div class="small">فایل تأییدشده و آماده ارائه</div>
+    </section>
+    <section class="panel">
+      <h2>منابع ثبت‌شده</h2>
+      <div class="metric" id="provider-count">—</div>
+      <div class="small">اتصال‌دهنده‌های ثبت‌شده در کاتالوگ</div>
+    </section>
+  </div>
+
+  <section class="panel" id="catalog">
+    <h2>جست‌وجوی کتابخانه</h2>
+    <p class="muted">فقط فایل‌هایی نمایش داده می‌شوند که دریافت، بررسی صحت و مجوز بازتوزیع آن‌ها تأیید شده باشد.</p>
+    <form class="search" id="search-form">
+      <input id="query" type="search" minlength="2" maxlength="120" placeholder="مثلاً jquery، bootstrap، vue…" required>
+      <select id="provider" aria-label="منبع">
+        <option value="cdnjs">cdnjs</option>
+      </select>
+      <button type="submit">جست‌وجو</button>
+    </form>
+    <div id="results" class="results" aria-live="polite"></div>
+  </section>
+
+  <section class="section">
+    <h2>شروع استفاده در وب‌سایت</h2>
+    <div class="steps">
+      <div class="step">کتابخانه و نسخه دقیق را در کاتالوگ بالا پیدا کن.</div>
+      <div class="step">فقط URLهایی را استفاده کن که وضعیت «تأییدشده» دارند؛ نسخه‌های شناور مثل <code>latest</code> مناسب تولید نیستند.</div>
+      <div class="step">URL و مقدار SRI را از نتیجه کپی کن و در HTML یا فایل build پروژه قرار بده.</div>
+      <div class="step">تمام وابستگی‌های CSS، فونت‌ها، تصاویر و importهای تو‌در‌تو را هم بررسی کن.</div>
+      <div class="step">وب‌سایت را با قطع دسترسی خروجی بین‌الملل آزمایش کن تا وابستگی باقی‌مانده‌ای جا نماند.</div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>نمونه استفاده</h2>
+    <p class="muted">نمونه زیر فقط زمانی قابل استفاده است که همان نسخه و فایل در کاتالوگ بالا به‌عنوان تأییدشده نمایش داده شود. مقدار SRI را از نتیجه زنده بردار؛ آن را حدس نزن.</p>
+    <pre class="codeblock">&lt;script
+  src="https://cdn.raasaad.ir/cdnjs/jquery/3.7.1/jquery.min.js"
+  integrity="sha512-REPLACE_WITH_CATALOG_VALUE"
+  crossorigin="anonymous"&gt;
+&lt;/script&gt;
+
+&lt;link
+  rel="stylesheet"
+  href="https://cdn.raasaad.ir/cdnjs/bootstrap/5.3.3/css/bootstrap.min.css"&gt;</pre>
+  </section>
+
+  <section class="section">
+    <h2>نکات مهم</h2>
+    <div class="panel">
+      <ul>
+        <li>رصد پراکسی باز نیست؛ آدرس دلخواه برای دریافت مستقیم پذیرفته نمی‌شود.</li>
+        <li>وجود یک بسته در رجیستری خارجی به معنی مجاز بودن بازتوزیع آن نیست.</li>
+        <li>آدرس نسخه‌دار باید به فایل ثابت و تأییدشده اشاره کند.</li>
+        <li>تغییر URLهای خارجی در وب‌سایت شما باید پیش از اختلال اینترنت انجام شود؛ رصد URLهای سایت را خودکار بازنویسی نمی‌کند.</li>
+        <li>پوشش کامل همه CDNهای جهان ادعا نمی‌شود؛ درصد پوشش فقط پس از اندازه‌گیری وابستگی‌های واقعی سایت‌ها اعلام خواهد شد.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    RaaSaaD CDN · راهنمای فارسی توسعه‌دهندگان
+    <div>این صفحه و API تا زمان راه‌اندازی DNS، TLS، ظرفیت ذخیره‌سازی و آزمون عملیاتی، به معنی فعال بودن سرویس عمومی نیستند.</div>
+  </footer>
+</div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const bytes = (value) => {
+    const n = Number(value || 0);
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  };
+  const make = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const copy = async (value, button) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      const old = button.textContent;
+      button.textContent = 'کپی شد';
+      setTimeout(() => { button.textContent = old; }, 1400);
+    } catch (_) {
+      button.textContent = 'کپی نشد';
+    }
+  };
+  const renderResult = (item) => {
+    const card = make('article','result');
+    const head = make('div','result-head');
+    head.append(make('strong','',item.name + ' · ' + item.version));
+    head.append(make('span','tag',item.provider + ' · ' + bytes(item.bytes)));
+    card.append(head);
+    const url = make('div','url',item.url);
+    card.append(url);
+    const actions = make('div','actions');
+    const urlButton = make('button','copy','کپی آدرس');
+    urlButton.type = 'button';
+    urlButton.addEventListener('click',() => copy(item.url,urlButton));
+    actions.append(urlButton);
+    const sri = item.sri && (item.sri.sha512 || item.sri.sha384 || item.sri.sha256);
+    if (sri) {
+      const sriButton = make('button','copy secondary','کپی SRI');
+      sriButton.type = 'button';
+      sriButton.addEventListener('click',() => copy(sri,sriButton));
+      actions.append(sriButton);
+    }
+    card.append(actions);
+    const ext = item.path.split('.').pop().toLowerCase();
+    let snippet = '';
+    if (['js','mjs','cjs'].includes(ext)) {
+      snippet = '<script src="' + item.url + '"' + (sri ? ' integrity="' + sri + '" crossorigin="anonymous"' : '') + '><' + '/script>';
+    } else if (ext === 'css') {
+      snippet = '<link rel="stylesheet" href="' + item.url + '"' + (sri ? ' integrity="' + sri + '" crossorigin="anonymous"' : '') + '>';
+    }
+    if (snippet) {
+      const pre = make('pre','snippet',snippet);
+      card.append(pre);
+      const snippetButton = make('button','copy secondary','کپی کد آماده');
+      snippetButton.type = 'button';
+      snippetButton.addEventListener('click',() => copy(snippet,snippetButton));
+      actions.append(snippetButton);
+    }
+    return card;
+  };
+  const loadStatus = async () => {
+    try {
+      const response = await fetch('/v1/cdn/status',{headers:{'Accept':'application/json'}});
+      if (!response.ok) throw new Error('status');
+      const data = await response.json();
+      $('available-count').textContent = Number(data.artifacts.availableVerified || 0).toLocaleString('fa-IR');
+      $('provider-count').textContent = Number(data.providers.configured || 0).toLocaleString('fa-IR');
+      $('status-text').textContent = 'API کاتالوگ پاسخ‌گو است؛ وضعیت فایل‌ها در جست‌وجو مشخص می‌شود.';
+      $('status-dot').style.background = '#69d2b2';
+    } catch (_) {
+      $('status-text').textContent = 'سرویس عمومی هنوز راه‌اندازی نشده یا API در دسترس نیست.';
+      $('status-dot').style.background = '#e5b85c';
+    }
+  };
+  $('search-form').addEventListener('submit',async (event) => {
+    event.preventDefault();
+    const q=$('query').value.trim();
+    const results=$('results');
+    results.replaceChildren(make('p','muted','در حال جست‌وجو…'));
+    try {
+      const params=new URLSearchParams({q,provider:$('provider').value,limit:'50'});
+      const response=await fetch('/v1/cdn/search?'+params.toString(),{headers:{'Accept':'application/json'}});
+      const data=await response.json();
+      if (!response.ok) throw new Error(data.error || 'search');
+      results.replaceChildren();
+      if (!data.data.length) {
+        results.append(make('p','muted','فایل تأییدشده‌ای برای این عبارت پیدا نشد.'));
+        return;
+      }
+      data.data.forEach(item => results.append(renderResult(item)));
+    } catch (_) {
+      results.replaceChildren(make('p','muted','جست‌وجو در دسترس نیست؛ پس از راه‌اندازی سرویس دوباره تلاش کن.'));
+    }
+  });
+  loadStatus();
+})();
+</script>
+</body>
+</html>
