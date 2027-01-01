@@ -195,7 +195,7 @@ final class App
     public static function validRelativePath(string $path): bool
     {
         if ($path === '' || strlen($path) > 2048 || $path[0] !== '/' || str_starts_with($path, '//') ||
-            str_contains($path, '\\') || preg_match('/[\x00-\x1F\x7F]/', $path)) {
+            str_contains($path, '\\') || preg_match('/[\x00-\x1F\x7F]/', $path) || preg_match('/%(?:2f|5c|25)/i', $path)) {
             return false;
         }
         $decoded = rawurldecode($path);
