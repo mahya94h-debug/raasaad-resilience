@@ -33,9 +33,15 @@ No third-party PHP packages are required. The runtime uses PHP's PDO extension a
 
 All non-health endpoints require `Authorization: Bearer <service-token>`. Set a random token with at least 32 characters and deliver it through a secret manager, never source control.
 
+## Private content-addressed storage primitive
+
+`ContentAddressedFilesystemStore` provides immutable SHA-256-addressed objects under a private filesystem root. Writes stream through a size limit into a temporary file, calculate the digest while writing, then atomically publish the object under a two-character shard directory. Duplicate bytes deduplicate to the same object. Reads verify the digest before returning a stream.
+
+The configured root must be outside every web-served document root and writable only by the dedicated service account. This primitive does not provide authorization, encryption at rest, malware scanning, retention/deletion policy, replication, or WARC packaging; callers must not expose object paths directly or serve unscanned content.
+
 ## Current limitations
 
 - No network fetcher or worker is implemented. A queued capture is only a durable request record.
 - Source approval is intentionally an operator-controlled state transition; DNS ownership proof does not auto-approve capture. The TXT challenge is one-time, expires after 24 hours, and only its SHA-256 hash is stored.
-- No user-facing RaaSaaD integration, object storage, malware scanning, WARC writer, retention worker or restore workflow exists yet. The DNS claim API is internal and must only be called by RaaSaaD after authenticating the user and binding tenantId to that user's immutable account ID.
+- No user-facing RaaSaaD integration, malware scanning, WARC writer, retention worker or restore workflow exists yet. The DNS claim API is internal and must only be called by RaaSaaD after authenticating the user and binding tenantId to that user's immutable account ID.
 - Do not expose this service publicly or store customer backups in it.
