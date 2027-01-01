@@ -39,8 +39,9 @@ final class SafeHttpFetcher
         }
 
         foreach ($requestHeaders as $header) {
-            if (!is_string($header) || strlen($header) > 1024 ||
-                !preg_match('/^Accept: [A-Za-z0-9._+*;,= \/-]+$/D', $header)) {
+            $validAccept = is_string($header) && preg_match('/^Accept: [A-Za-z0-9._+*;,= \/-]+$/D', $header);
+            $validUserAgent = is_string($header) && preg_match('/^User-Agent: [A-Za-z0-9._~+()\/:;= -]{1,200}$/D', $header);
+            if (!is_string($header) || strlen($header) > 1024 || (!$validAccept && !$validUserAgent)) {
                 throw new RuntimeException('Unsafe outbound request header.');
             }
         }
