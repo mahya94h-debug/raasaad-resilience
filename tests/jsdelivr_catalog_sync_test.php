@@ -144,7 +144,7 @@ function jsdelivrCatalogSyncTests(PDO $pdo): void
         $pdo->prepare('DELETE FROM resilience_cdn_audit_events WHERE artifact_id IN ('.$marks.')')->execute($cleanupIds);
         $pdo->prepare('DELETE FROM resilience_cdn_artifacts WHERE id IN ('.$marks.')')->execute($cleanupIds);
     }
-    $pdo->prepare('DELETE FROM resilience_cdn_audit_events WHERE provider_id=\'jsdelivr\' AND actor_id=\'provider-sync:jsdelivr\'')->execute();
+    $pdo->prepare("DELETE FROM resilience_cdn_audit_events WHERE provider_id='jsdelivr' AND actor_id='provider-sync:jsdelivr' AND (metadata_json LIKE :package OR metadata_json LIKE :scoped)")->execute(['package'=>'%'.$package.'%','scoped'=>'%'.$scoped.'%']);
     $pdo->prepare('DELETE FROM resilience_npm_package_metadata WHERE package_name IN (?,?)')->execute([$package,$scoped]);
     $pdo->prepare("UPDATE resilience_cdn_providers SET enabled=:enabled,policy_revision=:policy WHERE provider_id='jsdelivr'")
         ->execute(['enabled'=>$providerEnabled,'policy'=>$providerPolicy]);
