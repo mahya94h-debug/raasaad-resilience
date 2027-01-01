@@ -13,6 +13,9 @@ function cdnProviderRegistryTests(PDO $pdo): void
     check($registry->get('npm')['hosts'] === ['replicate.npmjs.com','registry.npmjs.org'], 'npm replication and metadata hosts must be exact and allowlisted');
     check($registry->allowsSourceUri('cdnjs', 'https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js'), 'known cdnjs asset host must be allowed');
     check($registry->allowsSourceUri('npm', 'https://registry.npmjs.org/jquery/-/jquery-3.7.1.tgz'), 'official npm tarball host must be allowed');
+    check($registry->allowsSourceUri('npm', 'https://registry.npmjs.org/@types%2Fnode/-/node-22.0.0.tgz'), 'scoped npm tarballs may use the single encoded scope separator');
+    check(!$registry->allowsSourceUri('cdnjs', 'https://cdnjs.cloudflare.com/@types%2Fnode/file.js'), 'encoded scope separators must not be enabled for unrelated providers');
+    check(!$registry->allowsSourceUri('npm', 'https://registry.npmjs.org/@types%2Fnode/%2e%2e/private.tgz'), 'scoped npm paths must still reject traversal');
     check(!$registry->allowsSourceUri('cdnjs', 'https://evil.example/asset.js'), 'unregistered hosts must be rejected');
     check(!$registry->allowsSourceUri('cdnjs', 'http://cdnjs.cloudflare.com/asset.js'), 'plain HTTP source URLs must be rejected');
     check(!$registry->allowsSourceUri('cdnjs', 'https://user@cdnjs.cloudflare.com/asset.js'), 'userinfo in source URLs must be rejected');
