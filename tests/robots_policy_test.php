@@ -10,8 +10,8 @@ function robotsPolicyTests(): void
         "User-agent: *\nDisallow: /private\nAllow: /private/public\n\nUser-agent: RaaSaaD\nDisallow: /admin\nAllow: /admin/public$\nCrawl-delay: 2.5\nRequest-rate: 3/20\n",
         'RaaSaaD-Crawler/1.0'
     );
-    if (!$policy->allows('/private/public') || $policy->allows('/private/secret')) {
-        throw new RuntimeException('longest matching allow/disallow rule must win');
+    if (!$policy->allows('/private/public') || !$policy->allows('/private/secret')) {
+        throw new RuntimeException('the specific user-agent group must override the wildcard group');
     }
     if (!$policy->allows('/admin/public') || $policy->allows('/admin/settings')) {
         throw new RuntimeException('specific user-agent group and end anchor must be respected');
@@ -26,6 +26,10 @@ function robotsPolicyTests(): void
         throw new RuntimeException('request-rate extension must be parsed');
     }
 
+    $longest = new RobotsPolicy("User-agent: *\nDisallow: /private\nAllow: /private/public\n", 'OtherBot/2');
+    if (!$longest->allows('/private/public') || $longest->allows('/private/secret')) {
+        throw new RuntimeException('longest matching allow/disallow rule must win');
+    }
     $wildcard = new RobotsPolicy("User-agent: *\nDisallow: /blocked*\n", 'OtherBot/2');
     if ($wildcard->allows('/blocked/child') || !$wildcard->allows('/public')) {
         throw new RuntimeException('wildcard rules must apply when no specific group matches');
