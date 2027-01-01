@@ -60,4 +60,28 @@ function cdnArtifactReviewTests(PDO $pdo, App $app): void
         'attributionText'=>'Original maintainers and contributors.',
     ],JSON_THROW_ON_ERROR));
     check($repeat['status'] === 409, 'withdrawn artifacts must not be silently reapproved');
+
+    $jsdelivrId='60000000-0000-4000-8000-000000000001';
+    $now=gmdate('c');
+    $insertJsdelivr=$pdo->prepare(
+        "INSERT INTO resilience_cdn_artifacts
+         (id,provider_id,namespace,package_name,version,path,immutable_ref,source_uri,
+          redistribution_status,state,created_at,updated_at)
+         VALUES (:id,'jsdelivr','', 'review-jsdelivr-test','1.0.0','dist/index.js','1.0.0',
+          'https://cdn.jsdelivr.net/npm/review-jsdelivr-test@1.0.0/dist/index.js',
+          'pending','discovered',:created,:updated)"
+    );
+    $insertJsdelivr->execute(['id'=>$jsdelivrId,'created'=>$now,'updated'=>$now]);
+    $jsdelivrApproval=$app->handle('POST','/v1/operator/cdn/artifacts/'.$jsdelivrId.'/decision',$operator,json_encode([
+        'action'=>'approve','reason'=>'Reviewed upstream license evidence for this jsDelivr static asset.',
+        'licenseId'=>'MIT','licenseEvidenceUri'=>'https://opensource.org/license/mit/',
+        'attributionText'=>'Original maintainers and contributors.',
+    ],JSON_THROW_ON_ERROR));
+    check($jsdelivrApproval['status']===200,'jsDelivr artifact approval must be supported by the operator review workflow');
+    $jsdelivrJob=$pdo->prepare("SELECT COUNT(*) FROM resilience_cdn_ingestion_jobs WHERE artifact_id=:id AND status='pending'");
+    $jsdelivrJob->execute(['id'=>$jsdelivrId]);
+    check((int)$jsdelivrJob->fetchColumn()===1,'approved jsDelivr static assets must enter the shared ingestion queue atomically');
+    $pdo->prepare('DELETE FROM resilience_cdn_ingestion_jobs WHERE artifact_id=:id')->execute(['id'=>$jsdelivrId]);
+    $pdo->prepare('DELETE FROM resilience_cdn_audit_events WHERE artifact_id=:id')->execute(['id'=>$jsdelivrId]);
+    $pdo->prepare('DELETE FROM resilience_cdn_artifacts WHERE id=:id')->execute(['id'=>$jsdelivrId]);
 }
