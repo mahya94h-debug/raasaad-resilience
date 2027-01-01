@@ -102,6 +102,14 @@ OCR language packs are never downloaded at runtime. Install and verify the requi
 
 Invoke OCR only for reviewed image-only PDFs using `systemctl start 'raasaad-resilience-pdf-ocr@FILE_UUID.service'`. The unit has a separate non-login identity, `PrivateNetwork=yes`, a read-only object store, private temporary workspace and stricter cgroup/runtime limits. OCR is a separate manual stage; it is not automatically run on every PDF and does not expose source files or text to readers.
 
+## OpenSearch index reconciliation
+
+A resumable reconciliation worker compares canonical database text state with OpenSearch using bounded multi-get batches. A durable cursor and global lease prevent concurrent scans from skipping or duplicating a range. Missing or digest-mismatched documents are requeued; pending documents whose outbox event was lost or incorrectly marked done are repaired; terminal failures are reported for operator attention. Documents whose catalog approval, malware-clean state or supported media type no longer qualifies receive a separate purge tombstone.
+
+Run `php bin/reconcile-library-index-once.php` with the dedicated reconciler environment after applying migration 015. Each invocation processes at most the configured batch size and prints the next cursor and completion state. Schedule repeated invocations through an external scheduler until `complete=true`; the cursor persists across runs. The command never applies migrations, serves reader queries, or changes original private objects. A failed run releases its lease but preserves the previous cursor so the same range can be retried safely.
+
+Reconciliation is a consistency repair, not a substitute for the indexing worker or rights-purge worker. Monitor terminal failures and pending purge events; do not make the reader-facing search API public until reconciliation, takedown, retention and authorization controls have passed staging review.
+
 ## Remaining library work
 
 1. Implement bounded, provider-specific Open Library and Crossref connector adapters with retry/backoff, rate limits and provenance preservation.

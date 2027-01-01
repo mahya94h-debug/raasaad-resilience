@@ -192,6 +192,9 @@ libraryPdfTextExtractionTests($pdo);
 
 require __DIR__ . '/library_pdf_ocr_test.php';
 libraryPdfOcrTests($pdo);
+
+require __DIR__ . '/library_index_reconciliation_test.php';
+libraryIndexReconciliationTests($pdo);
 robotsRefreshTests($pdo, $app, $auth);
 
 echo "Control-plane integration tests passed.\n";
