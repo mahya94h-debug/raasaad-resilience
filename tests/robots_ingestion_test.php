@@ -19,6 +19,7 @@ function robotsIngestionTests(PDO $pdo, App $app, array $serviceAuth): void
         'sourceId'=>$id,'path'=>'/private/secret','idempotencyKey'=>'robots-ingest-capture-002',
     ],JSON_THROW_ON_ERROR));
     check($blockedCapture['status'] === 202, 'robots disallow fixture should queue before policy ingestion');
+    $pdo->prepare("UPDATE resilience_captures SET created_at = '2000-01-01T00:00:00Z' WHERE id = ?")->execute([$blockedCapture['body']['id']]);
     $capture = $app->handle('POST','/v1/captures',$serviceAuth,json_encode([
         'sourceId'=>$id,'path'=>'/robots-check','idempotencyKey'=>'robots-ingest-capture-001',
     ],JSON_THROW_ON_ERROR));
