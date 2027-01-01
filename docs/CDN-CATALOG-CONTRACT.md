@@ -1,0 +1,74 @@
+# CDN catalog and API contract (proposed)
+
+Status: design contract only. Routes are not implemented or publicly available.
+
+## Public read API
+
+Base path proposal: `/v1/cdn`.
+
+### Search catalog
+
+`GET /v1/cdn/search?q=<term>&provider=<id>&type=<asset-type>&limit=<n>&cursor=<opaque>`
+
+Returns catalog entries and an opaque pagination cursor. Search results may include discovered or denied entries, but must never expose private ingestion locations, credentials or internal storage paths.
+
+### Read exact artifact metadata
+
+`GET /v1/cdn/artifacts/{provider}/{coordinate}/{version}/{path...}`
+
+Returns metadata only when the exact immutable coordinate exists. The response includes provider, normalized coordinate, exact version/ref, relative file path, availability state, media type, byte size, SHA-256, SRI (when applicable), license identifier/evidence URL, attribution, source provenance, retrieved-at and verification timestamp.
+
+### Read service coverage/status
+
+`GET /v1/cdn/status`
+
+Returns timestamped aggregate counts and coverage values with denominators, provider scope, exclusions and measurement window. It must not leak customer domain names or per-tenant dependency inventories.
+
+## Artifact delivery
+
+The artifact hostname is separate from the control-plane API. It serves only a catalog entry whose state is `available_verified` and whose manifest digest matches the object digest. The public route must be a deterministic mapping to one immutable manifest. A missing object, metadata mismatch, revoked rights or quarantine state fails closed.
+
+## Internal operator API
+
+Provider sync, ingestion enqueue, retry, quarantine release, takedown, license review and policy changes are operator/service-only. They require scoped authentication, audit events, idempotency keys and explicit quotas. Public consumers cannot submit arbitrary source URLs or trigger arbitrary fetches.
+
+## Canonical metadata fields
+
+- `artifact_id`: opaque stable internal identifier.
+- `provider_id`: allowlisted provider adapter.
+- `namespace`, `name`, `version`, `path`: normalized source coordinates.
+- `immutable_ref`: exact registry version or resolved commit/release digest.
+- `source_uri`: canonical upstream provenance URI; never used as a public proxy target.
+- `license_id`, `license_evidence_uri`, `attribution_text`, `redistribution_decision`, `policy_revision`.
+- `media_type`, `byte_size`, `sha256`, optional `sri_sha256`, `sri_sha384`, `sri_sha512`.
+- `object_key`: internal content-addressed key; never returned to public clients.
+- `state`: `discovered`, `eligible_pending_ingestion`, `ingesting`, `available_verified`, `quarantined`, `denied_rights`, `stale`, `withdrawn`.
+- `retrieved_at`, `verified_at`, `last_seen_upstream_at`, `created_at`, `updated_at`.
+
+## State transitions
+
+- Discovery may create `discovered`; it cannot publish bytes.
+- Rights approval and policy eligibility may move an entry to `eligible_pending_ingestion`.
+- A leased ingestion job may move it to `ingesting`.
+- Successful validation, rights re-check, object publication and manifest verification are all required before `available_verified`.
+- Any scan failure, digest mismatch, rights revocation or takedown moves the artifact to `quarantined` or `withdrawn` and blocks delivery immediately.
+- Reinstatement requires a new audit event and a fresh verification cycle.
+
+## Cache and integrity semantics
+
+- Exact-version responses use immutable cache headers only while the manifest is immutable and rights remain active.
+- Rights revocation and security quarantine require purge/deny propagation independent of long-lived browser cache policy; the operational design must include this limitation.
+- ETag is derived from the exact stored representation or a stable manifest digest.
+- SRI is computed from the exact bytes delivered, not copied blindly from an upstream URL if transformations occur.
+- No minification, concatenation, transpilation or rewriting is allowed in the initial MVP.
+
+## Pagination, limits and errors
+
+- Enforce bounded page size, query length and response size.
+- Use opaque cursors bound to a stable ordering and filter set.
+- Return stable machine-readable error codes; distinguish not found, not eligible, quarantined, rate limited and temporary service failure without exposing private state.
+- Apply per-IP and global limits; publish documented limits and contact/abuse process before public launch.
+
+## Compatibility
+
+The catalog may resolve legacy provider coordinates to canonical RaaSaaD coordinates for migration assistance. It must not make a public request to the original CDN on a cache miss. Compatibility mappings are metadata, not proxy routes.
