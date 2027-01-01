@@ -177,6 +177,9 @@ epubArchiveValidatorTests();
 
 require __DIR__ . '/library_epub_intake_test.php';
 libraryEpubIntakeTests($pdo);
+
+require __DIR__ . '/epub_text_extractor_test.php';
+epubTextExtractorTests();
 robotsRefreshTests($pdo, $app, $auth);
 
 echo "Control-plane integration tests passed.\n";
