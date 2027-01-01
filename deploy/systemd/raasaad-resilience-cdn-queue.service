@@ -1,5 +1,5 @@
 [Unit]
-Description=RaaSaaD operator-approved cdnjs artifact ingestion queue
+Description=RaaSaaD operator-approved cdnjs and jsDelivr artifact ingestion queue
 After=network-online.target clamav-daemon.service
 Wants=network-online.target
 Requires=clamav-daemon.service
@@ -25,7 +25,7 @@ RestrictSUIDSGID=true
 LockPersonality=true
 MemoryDenyWriteExecute=true
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
-ReadWritePaths=/var/lib/raasaad-resilience/objects /var/lib/raasaad-resilience/cdn-quarantine
+ReadWritePaths=/var/lib/raasaad-resilience
 ReadOnlyPaths=/opt/raasaad-resilience/current
 TimeoutStartSec=180
 KillMode=control-group
