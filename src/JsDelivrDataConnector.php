@@ -49,7 +49,7 @@ final class JsDelivrDataConnector
         $this->assertNpmCoordinate($package,$version);
         $data=$this->fetchJson($this->npmVersionPath($package,$version).'/entrypoints');
         $items=$data['entrypoints']??null;
-        if(!is_array($items) || array_is_list($items)) {
+        if(!is_array($items) || ($items!==[] && array_is_list($items))) {
             throw new RuntimeException('jsDelivr entrypoint response has an invalid shape.');
         }
         $result=[];
