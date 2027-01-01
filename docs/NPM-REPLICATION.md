@@ -22,7 +22,7 @@ References:
 
 - Provider `npm` remains disabled by default. No upstream request is made until an operator explicitly enables it under an approved policy revision.
 - The initial cursor is `0`, allowing a complete feed traversal. Large initial backlogs are consumed in bounded pages (default 1,000 changes; hard maximum 10,000).
-- The feed's `last_seq` is treated as an opaque token and persisted without numeric coercion.
+- The feed's decimal `last_seq` is persisted as a string (never a floating-point number), preserving exact integer precision.
 - Package change rows and the new sequence cursor are committed in one database transaction. A failure rolls back both, so no page can be acknowledged without its queue events being durable.
 - The queue is idempotent by package name. Repeated changes update the last-seen sequence rather than creating duplicate package rows.
 - Deletion events mark a package `withdrawn`; a later non-deletion event returns it to `pending`.
