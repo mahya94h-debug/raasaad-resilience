@@ -20,7 +20,11 @@ final class App
 
     public static function connect(): self
     {
-        $dsn = getenv('RESILIENCE_DB_DSN') ?: 'sqlite:' . dirname(__DIR__) . '/var/resilience.sqlite';
+        $defaultDirectory = dirname(__DIR__) . '/var';
+        if (!is_dir($defaultDirectory) && !mkdir($defaultDirectory, 0700, true) && !is_dir($defaultDirectory)) {
+            throw new \\RuntimeException('Database directory cannot be created.');
+        }
+        $dsn = getenv('RESILIENCE_DB_DSN') ?: 'sqlite:' . $defaultDirectory . '/resilience.sqlite';
         $user = getenv('RESILIENCE_DB_USER') ?: null;
         $pass = getenv('RESILIENCE_DB_PASSWORD') ?: null;
         $pdo = new PDO($dsn, $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
