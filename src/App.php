@@ -92,6 +92,17 @@ final class App
                 $catalog = new CdnCatalogReadService($this->db);
                 return $path === '/v1/cdn/search' ? $catalog->search($query, $headers) : $catalog->status($headers);
             }
+            if ($method === 'GET' && $path === '/v1/cdn/fonts/google/availability') {
+                $objectRoot = getenv('RESILIENCE_OBJECT_STORE_ROOT') ?: '';
+                if ($objectRoot === '') {
+                    return $this->response(503, ['error'=>'cdn_storage_unavailable']);
+                }
+                $availability = new GoogleFontsAvailabilityService(
+                    $this->db,
+                    new ContentAddressedFilesystemStore($objectRoot, true)
+                );
+                return $availability->family($query, $headers);
+            }
             if ($method === 'POST' && $path === '/v1/cdn/npm/availability') {
                 $objectRoot = getenv('RESILIENCE_OBJECT_STORE_ROOT') ?: '';
                 if ($objectRoot === '') {
