@@ -40,7 +40,7 @@ function cdnArtifactAvailabilityTests(PDO $pdo): void
     $headers=['Host'=>'cdn.raasaad.ir'];
     $body=json_encode(['artifacts'=>[
         ['provider'=>'cdnjs','package'=>'cdn-availability-fixture','version'=>'9.9.9','path'=>'test.js'],
-        ['provider'=>'cdnjs','package'=>'jquery','version'=>'3.7.1','path'=>'missing.js'],
+        ['provider'=>'cdnjs','package'=>'cdn-availability-fixture','version'=>'9.9.9','path'=>'missing.js'],
     ]],JSON_THROW_ON_ERROR);
     $response=$app->handle('POST','/v1/cdn/availability',$headers,$body);
     if($response['status']!==200||$response['body']['count']!==2||
@@ -53,12 +53,12 @@ function cdnArtifactAvailabilityTests(PDO $pdo): void
     $wrongHost=$app->handle('POST','/v1/cdn/availability',['Host'=>'raasaad.ir'],$body);
     if($wrongHost['status']!==421) throw new RuntimeException('cdnjs availability must be restricted to the CDN hostname.');
     $unsafe=$app->handle('POST','/v1/cdn/availability',$headers,json_encode(['artifacts'=>[
-        ['provider'=>'cdnjs','package'=>'jquery','version'=>'3.7.1','path'=>'../private.js'],
+        ['provider'=>'cdnjs','package'=>'cdn-availability-fixture','version'=>'9.9.9','path'=>'../private.js'],
     ]],JSON_THROW_ON_ERROR));
     if($unsafe['status']!==422) throw new RuntimeException('cdnjs availability must reject traversal paths.');
     $pdo->prepare("UPDATE resilience_cdn_artifacts SET sri_sha512='sha512-invalid' WHERE id=:id")->execute(['id'=>$artifactId]);
     $tampered=$app->handle('POST','/v1/cdn/availability',$headers,json_encode(['artifacts'=>[
-        ['provider'=>'cdnjs','package'=>'jquery','version'=>'3.7.1','path'=>'jquery.min.js'],
+        ['provider'=>'cdnjs','package'=>'cdn-availability-fixture','version'=>'9.9.9','path'=>'test.js'],
     ]],JSON_THROW_ON_ERROR));
     if($tampered['body']['data'][0]['available']!==false) {
         throw new RuntimeException('cdnjs availability must verify all SRI digests against the exact private object bytes.');
