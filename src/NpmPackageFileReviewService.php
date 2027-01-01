@@ -79,13 +79,13 @@ final class NpmPackageFileReviewService
         try {
             $stmt=$this->db->prepare(
                 "SELECT f.id,f.parent_artifact_id,f.package_name,f.version,f.file_path,f.sha256,f.object_key,f.byte_size,
-                        f.state,f.redistribution_status,
+                        f.sri_sha256,f.sri_sha384,f.sri_sha512,f.media_type,f.state,f.redistribution_status,
                         a.state AS parent_state,a.redistribution_status AS parent_rights,
                         p.enabled,p.policy_revision
                  FROM resilience_npm_package_files f
                  JOIN resilience_cdn_artifacts a ON a.id=f.parent_artifact_id
                  JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id
-                 WHERE f.id=:id AND a.provider_id='npm'"
+                 WHERE f.id=:id AND a.provider_id='npm' AND f.package_name=a.package_name AND f.version=a.version"
             );
             $stmt->execute(['id'=>$fileId]);
             $file=$stmt->fetch();
@@ -100,7 +100,7 @@ final class NpmPackageFileReviewService
                 }
                 $digest=(string)$file['sha256'];$bytes=(int)$file['byte_size'];
                 if(!preg_match('/^[a-f0-9]{64}$/D',$digest)||!hash_equals($digest,(string)$file['object_key'])||
-                    !$this->store->isPresent($digest,$bytes)||!$this->store->verify($digest)) {
+                    !$this->validSri($file,$digest) || !$this->store->isPresent($digest,$bytes)||!$this->store->verify($digest)) {
                     $this->db->prepare(
                         "UPDATE resilience_npm_package_files SET state='quarantined',updated_at=:updated WHERE id=:id"
                     )->execute(['updated'=>$now,'id'=>$fileId]);
@@ -173,6 +173,22 @@ final class NpmPackageFileReviewService
             ],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES),
             'created'=>gmdate('c'),'parent'=>$file['parent_artifact_id'],
         ]);
+    }
+
+    private function validSri(array $file,string $sha256): bool
+    {
+        $lengths=['sri_sha256'=>32,'sri_sha384'=>48,'sri_sha512'=>64];
+        foreach($lengths as $field=>$length) {
+            $value=$file[$field]??null;
+            if(!is_string($value)||!preg_match('/^sha(256|384|512)-([A-Za-z0-9+\\/]+={0,2})$/D',$value,$match)) return false;
+            $raw=base64_decode($match[2],true);
+            if($raw===false||strlen($raw)!==$length) return false;
+            if($field==='sri_sha256') {
+                $expected=hex2bin($sha256);
+                if($expected===false||!hash_equals($expected,$raw)) return false;
+            }
+        }
+        return true;
     }
 
     private function operatorAuthorized(array $headers): bool
