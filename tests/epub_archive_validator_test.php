@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Raasaad\Resilience\EpubArchiveValidator;
-use ZipArchive;
 
 function epubArchiveValidatorTests(): void
 {
