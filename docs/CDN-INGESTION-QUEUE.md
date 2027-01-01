@@ -1,4 +1,4 @@
-# cdnjs approved-artifact ingestion queue
+# cdnjs and jsDelivr approved-artifact ingestion queue
 
 The queue is deliberately separate from catalog discovery and rights review. A library can be discovered without being downloaded, and an artifact cannot enter this queue until an operator approves redistribution with an allowlisted license, HTTPS evidence URI and attribution text.
 
@@ -6,7 +6,7 @@ The queue is deliberately separate from catalog discovery and rights review. A l
 
 `discovered/pending` → operator approval → `eligible_pending_ingestion/approved` + one pending job in the same database transaction → leased worker → `available_verified` + job `done`.
 
-Denial/revocation never queues a download. Pending jobs whose artifact rights are no longer eligible are cancelled before a claim. A provider must also be enabled; disabling cdnjs pauses new claims. npm tarballs are intentionally excluded from this generic queue and continue through the separate streaming/manifest/SRI/ClamAV ingestion path.
+Denial/revocation never queues a download. Pending jobs whose artifact rights are no longer eligible are cancelled before a claim. A provider must also be enabled; disabling a provider pauses claims for that provider. npm tarballs are intentionally excluded from this generic queue and continue through the separate streaming/manifest/SRI/ClamAV ingestion path.
 
 ## Lease and retry contract
 
