@@ -67,7 +67,7 @@ final class GoogleFontsCssDeliveryService
                 return $this->response(503,'font_metadata_unavailable',['Cache-Control'=>'no-store']);
             }
             $path=(string)($parts['path']??'');
-            if(!preg_match('~/((v[0-9]{1,12}))/([^/]+\.woff2)$~D',$path,$match) ||
+            if(!preg_match('~/((?:v[0-9]{1,12}))/([^/]+\.woff2)$~D',$path,$match) ||
                 !App::validRelativePath($path)) {
                 return $this->response(503,'font_metadata_unavailable',['Cache-Control'=>'no-store']);
             }
