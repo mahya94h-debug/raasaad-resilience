@@ -38,6 +38,9 @@ final class CaptureWorker
     public function runOnce(): array
     {
         $claim = ($this->claim)();
+        if (!is_array($claim)) {
+            return ['status'=>'control_plane_error'];
+        }
         if (($claim['status'] ?? 0) === 204) {
             return ['status'=>'empty'];
         }
@@ -45,10 +48,14 @@ final class CaptureWorker
             return ['status'=>'control_plane_error'];
         }
         $job = $claim['body'];
-        $captureId = (string)($job['id'] ?? '');
-        $leaseToken = (string)($job['leaseToken'] ?? '');
-        $host = (string)($job['host'] ?? '');
-        $path = (string)($job['path'] ?? '');
+        if (!is_string($job['id'] ?? null) || !is_string($job['leaseToken'] ?? null) ||
+            !is_string($job['host'] ?? null) || !is_string($job['path'] ?? null)) {
+            return ['status'=>'invalid_lease'];
+        }
+        $captureId = $job['id'];
+        $leaseToken = $job['leaseToken'];
+        $host = $job['host'];
+        $path = $job['path'];
         if (!preg_match('/^[0-9a-f-]{36}$/iD', $captureId) ||
             !preg_match('/^[a-f0-9]{64}$/D', $leaseToken) ||
             !App::validHost($host) || !App::validRelativePath($path)) {
@@ -94,7 +101,7 @@ final class CaptureWorker
         } catch (Throwable) {
             return ['status'=>'completion_pending','captureId'=>$captureId,'sha256'=>$stored['sha256'],'bytes'=>$stored['bytes']];
         }
-        if (($completed['status'] ?? 0) !== 200) {
+        if (!is_array($completed) || ($completed['status'] ?? 0) !== 200) {
             return ['status'=>'completion_pending','captureId'=>$captureId,'sha256'=>$stored['sha256'],'bytes'=>$stored['bytes']];
         }
         return ['status'=>'stored','captureId'=>$captureId,'sha256'=>$stored['sha256'],'bytes'=>$stored['bytes']];
