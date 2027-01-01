@@ -152,7 +152,9 @@
     card.append(actions);
     const ext = item.path.split('.').pop().toLowerCase();
     let snippet = '';
-    if (['js','mjs','cjs'].includes(ext)) {
+    if (item.provider === 'npm') {
+      snippet = '# .npmrc\\nregistry=https://cdn.raasaad.ir/npm/\\n\\n# نصب نسخه دقیق\\nnpm install ' + item.name + '@' + item.version + ' --registry=https://cdn.raasaad.ir/npm/';
+    } else if (['js','mjs','cjs'].includes(ext)) {
       snippet = '<script src="' + item.url + '"' + (sri ? ' integrity="' + sri + '" crossorigin="anonymous"' : '') + '><' + '/script>';
     } else if (ext === 'css') {
       snippet = '<link rel="stylesheet" href="' + item.url + '"' + (sri ? ' integrity="' + sri + '" crossorigin="anonymous"' : '') + '>';
