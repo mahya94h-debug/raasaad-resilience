@@ -25,11 +25,6 @@ final class GoogleFontsCssConnector
         if(!in_array($display,['auto','block','swap','fallback','optional'],true)) {
             throw new RuntimeException('Invalid Google Fonts font-display value.');
         }
-        $axis=[];
-        foreach($weights as $weight) {
-            $axis[]=$weight;
-            if($italic) $axis[]=$weight;
-        }
         if($italic) {
             $tuples=[];
             foreach($weights as $weight) {$tuples[]='0,'.$weight;$tuples[]='1,'.$weight;}
@@ -41,7 +36,7 @@ final class GoogleFontsCssConnector
         $path='/css2?'.$query;
         $response=$this->fetcher->fetch(self::CSS_HOST,$path,self::MAX_CSS_BYTES,false,[
             'Accept: text/css',
-            'User-Agent: Mozilla/5.0 (compatible; RaaSaaD-CDN-Mirror/1.0; +https://raasaad.ir/)',
+            'User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML like Gecko) Chrome/131.0.0.0 Safari/537.36 RaaSaaD-CDN-Mirror/1.0 (+https://raasaad.ir/)',
         ]);
         if($response['status']!==200) throw new RuntimeException('Google Fonts CSS API returned a non-success status.',(int)$response['status']);
         $contentType='';
