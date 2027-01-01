@@ -102,7 +102,8 @@ class ArchiveContractTests(unittest.TestCase):
         worker = (base / 'raasaad-resilience-worker.service').read_text(encoding='utf-8')
         operator = (base / 'raasaad-resilience-robots.service').read_text(encoding='utf-8')
         audit = (base / 'raasaad-resilience-audit.service').read_text(encoding='utf-8')
-        for unit in (worker, operator, audit):
+        indexer = (base / 'raasaad-resilience-indexer.service').read_text(encoding='utf-8')
+        for unit in (worker, operator, audit, indexer):
             self.assertIn('NoNewPrivileges=yes', unit)
             self.assertIn('ProtectSystem=strict', unit)
             self.assertIn('ProtectHome=yes', unit)
@@ -117,17 +118,24 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertNotIn('AF_INET', audit)
         self.assertNotIn('ReadWritePaths=', audit)
         self.assertIn('ReadOnlyPaths=/var/lib/raasaad-resilience/objects', audit)
+        self.assertIn('User=raasaad-resilience-indexer', indexer)
+        self.assertIn('RestrictAddressFamilies=AF_UNIX', indexer)
+        self.assertIn('ReadOnlyPaths=/var/lib/raasaad-resilience/objects', indexer)
+        self.assertIn('ReadWritePaths=/var/lib/raasaad-resilience/index', indexer)
 
     def test_runtime_secrets_are_examples_only_and_separated(self):
         worker = (ROOT / 'deploy/env/worker.env.example').read_text(encoding='utf-8')
         operator = (ROOT / 'deploy/env/operator.env.example').read_text(encoding='utf-8')
         auditor = (ROOT / 'deploy/env/audit.env.example').read_text(encoding='utf-8')
+        indexer = (ROOT / 'deploy/env/indexer.env.example').read_text(encoding='utf-8')
         self.assertIn('RESILIENCE_WORKER_TOKEN=REPLACE_', worker)
         self.assertNotIn('RESILIENCE_OPERATOR_TOKEN', worker)
         self.assertIn('RESILIENCE_OPERATOR_TOKEN=REPLACE_', operator)
         self.assertNotIn('RESILIENCE_WORKER_TOKEN', operator)
         self.assertNotIn('PASSWORD', auditor)
         self.assertIn('RESILIENCE_OBJECT_STORE_ROOT=', auditor)
+        self.assertIn('RESILIENCE_CDXJ_INDEX_PATH=', indexer)
+        self.assertNotIn('RESILIENCE_WORKER_TOKEN', indexer)
 
 if __name__ == '__main__':
     unittest.main()
