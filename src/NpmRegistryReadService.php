@@ -63,7 +63,7 @@ final class NpmRegistryReadService
         $artifactsQuery = $this->db->prepare(
             "SELECT id,version,sha256,object_key,byte_size,sri_sha256,sri_sha384,sri_sha512,verified_at
              FROM resilience_cdn_artifacts
-             WHERE provider_id='npm' AND namespace=:namespace AND package_name=:package
+             WHERE provider_id='npm' AND namespace=:namespace AND package_name=:package AND path='package.tgz'
                AND state='available_verified' AND redistribution_status='approved'
              ORDER BY version ASC"
         );
@@ -185,7 +185,7 @@ final class NpmRegistryReadService
             'Content-Type'=>'application/octet-stream',
             'Content-Length'=>(string)$bytes,
             'ETag'=>$etag,
-            'Cache-Control'=>'public, max-age=31536000, immutable',
+            'Cache-Control'=>'public, max-age=3600',
             'Accept-Ranges'=>'bytes',
             'Content-Disposition'=>'attachment',
             'X-Content-Type-Options'=>'nosniff',
@@ -249,12 +249,29 @@ final class NpmRegistryReadService
 
     private function hasStrongIntegrity(array $artifact): bool
     {
-        foreach (['sri_sha256','sri_sha384','sri_sha512'] as $field) {
-            if (is_string($artifact[$field] ?? null) && preg_match('/^sha(256|384|512)-[A-Za-z0-9+\\/]+={0,2}$/D', $artifact[$field])) {
-                return true;
+        $lengths = ['sri_sha256'=>32,'sri_sha384'=>48,'sri_sha512'=>64];
+        $found = false;
+        foreach ($lengths as $field=>$length) {
+            $value = $artifact[$field] ?? null;
+            if ($value === null || $value === '') {
+                continue;
             }
+            if (!is_string($value) || !preg_match('/^sha(256|384|512)-([A-Za-z0-9+\\/]+={0,2})$/D', $value, $match)) {
+                return false;
+            }
+            $raw = base64_decode($match[2], true);
+            if ($raw === false || strlen($raw) !== $length) {
+                return false;
+            }
+            if ($field === 'sri_sha256') {
+                $digest = hex2bin((string)($artifact['sha256'] ?? ''));
+                if ($digest === false || !hash_equals($digest, $raw)) {
+                    return false;
+                }
+            }
+            $found = true;
         }
-        return false;
+        return $found;
     }
 
     private function integrity(array $artifact): string
