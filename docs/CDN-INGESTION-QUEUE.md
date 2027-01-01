@@ -1,4 +1,4 @@
-# cdnjs approved-artifact ingestion queue
+# cdnjs and jsDelivr approved-artifact ingestion queue
 
 The queue is deliberately separate from catalog discovery and rights review. A library can be discovered without being downloaded, and an artifact cannot enter this queue until an operator approves redistribution with an allowlisted license, HTTPS evidence URI and attribution text.
 
@@ -6,7 +6,7 @@ The queue is deliberately separate from catalog discovery and rights review. A l
 
 `discovered/pending` → operator approval → `eligible_pending_ingestion/approved` + one pending job in the same database transaction → leased worker → `available_verified` + job `done`.
 
-Denial/revocation never queues a download. Pending jobs whose artifact rights are no longer eligible are cancelled before a claim. A provider must also be enabled; disabling cdnjs pauses new claims. npm tarballs are intentionally excluded from this generic queue and continue through the separate streaming/manifest/SRI/ClamAV ingestion path.
+Denial/revocation never queues a download. Pending jobs whose artifact rights are no longer eligible are cancelled before a claim. A provider must also be enabled; disabling a provider pauses claims for that provider. npm tarballs are intentionally excluded from this generic queue and continue through the separate streaming/manifest/SRI/ClamAV ingestion path.
 
 ## Lease and retry contract
 
@@ -32,4 +32,4 @@ Install the environment file root-owned mode 0640, point it to the same persiste
 
 ## Limits and next controls
 
-This first queue is cdnjs-only. It does not automatically approve catalog entries, bulk mirror every file, ingest npm packages, implement per-provider bandwidth/storage quotas, purge edge caches, or guarantee a complete dependency graph. A production rollout still requires staging validation, disk/bandwidth quotas, monitoring, rate-policy review, rights-revocation drills and an outage simulation. Keep provider disabled until those gates are explicitly approved.
+This queue supports cdnjs and jsDelivr static assets. npm tarballs remain on their separate streaming/manifest validation path. It does not automatically approve catalog entries, bulk mirror every file, ingest every npm package, implement per-provider bandwidth/storage quotas, purge edge caches, or guarantee a complete dependency graph. A production rollout still requires staging validation, disk/bandwidth quotas, monitoring, rate-policy review, rights-revocation drills and an outage simulation. Keep provider disabled until those gates are explicitly approved.
