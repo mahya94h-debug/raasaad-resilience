@@ -114,6 +114,17 @@ final class App
                 }
                 return $this->response(404, ['error'=>'not_found']);
             }
+            if (str_starts_with($path, '/jsdelivr/npm/')) {
+                if (!preg_match('#^/jsdelivr/npm/([^/]+)@([^/]+)/(.+)$#D', $path, $jsdelivrMatch)) {
+                    return $this->response(404, ['error'=>'not_found']);
+                }
+                $objectRoot = getenv('RESILIENCE_OBJECT_STORE_ROOT') ?: '';
+                if ($objectRoot === '') {
+                    return $this->response(503, ['error'=>'cdn_storage_unavailable']);
+                }
+                $delivery = new CdnArtifactDeliveryService($this->db, new ContentAddressedFilesystemStore($objectRoot, true));
+                return $delivery->serveJsdelivr($jsdelivrMatch[1],$jsdelivrMatch[2],$jsdelivrMatch[3],$method,$headers);
+            }
             if (str_starts_with($path, '/cdnjs/')) {
                 if (!preg_match('#^/cdnjs/([A-Za-z0-9%._-]{1,600})/([A-Za-z0-9%._+-]{1,300})/(.+)$#D', $path, $cdnMatch)) {
                     return $this->response(404, ['error'=>'not_found']);
