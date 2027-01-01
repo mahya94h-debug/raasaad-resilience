@@ -16,7 +16,7 @@ final class SafeHttpFetcher
     /** @var callable(string):list<string> */
     private $resolver;
 
-    /** @var callable(string,string,string,int):array{status:int,headers:array<string,string>,body:string} */
+    /** @var callable(string,string,string,int,list<string>):array{status:int,headers:array<string,string>,body:string} */
     private $transport;
 
     public function __construct(?callable $resolver = null, ?callable $transport = null)
@@ -30,12 +30,19 @@ final class SafeHttpFetcher
      *
      * @return array{status:int,headers:array<string,string>,body:string,finalUrl:string,redirects:int}
      */
-    public function fetch(string $sourceHost, string $relativePath, int $maxBytes = self::MAX_RESPONSE_BYTES): array
+    public function fetch(string $sourceHost, string $relativePath, int $maxBytes = self::MAX_RESPONSE_BYTES, bool $allowEncodedSlash = false, array $requestHeaders = []): array
     {
         $host = strtolower(trim($sourceHost));
-        if (!App::validHost($host) || !App::validRelativePath($relativePath) ||
-            $maxBytes < 1 || $maxBytes > self::MAX_RESPONSE_BYTES) {
+        if (!App::validHost($host) || !self::validFetcherPath($relativePath, $allowEncodedSlash) ||
+            $maxBytes < 1 || $maxBytes > self::MAX_RESPONSE_BYTES || count($requestHeaders) > 4) {
             throw new RuntimeException('Invalid source host, path or response limit.');
+        }
+
+        foreach ($requestHeaders as $header) {
+            if (!is_string($header) || strlen($header) > 1024 ||
+                !preg_match('/^Accept: [A-Za-z0-9._+*;,= \/-]+$/D', $header)) {
+                throw new RuntimeException('Unsafe outbound request header.');
+            }
         }
 
         $path = $relativePath;
@@ -45,7 +52,7 @@ final class SafeHttpFetcher
                 throw new RuntimeException('Source DNS answer is empty, oversized or contains a non-public address.');
             }
             $ip = $addresses[0];
-            $response = ($this->transport)($host, $path, $ip, $maxBytes);
+            $response = ($this->transport)($host, $path, $ip, $maxBytes, $requestHeaders);
             if (!is_array($response) || !isset($response['status'], $response['headers'], $response['body']) ||
                 !is_int($response['status']) || !is_array($response['headers']) || !is_string($response['body'])) {
                 throw new RuntimeException('HTTP transport returned an invalid response.');
@@ -70,7 +77,7 @@ final class SafeHttpFetcher
             if (!is_string($location) || $location === '') {
                 throw new RuntimeException('Redirect response did not include a location.');
             }
-            $path = self::safeRedirectPath($host, $path, $location);
+            $path = self::safeRedirectPath($host, $path, $location, $allowEncodedSlash);
         }
         throw new RuntimeException('HTTP redirect processing failed.');
     }
@@ -94,7 +101,7 @@ final class SafeHttpFetcher
         return array_values(array_unique($addresses));
     }
 
-    private function curlRequest(string $host, string $path, string $ip, int $maxBytes): array
+    private function curlRequest(string $host, string $path, string $ip, int $maxBytes, array $requestHeaders = []): array
     {
         if (!function_exists('curl_init')) {
             throw new RuntimeException('The cURL extension is required by the safe HTTP transport.');
@@ -130,7 +137,7 @@ final class SafeHttpFetcher
             CURLOPT_FORBID_REUSE => true,
             CURLOPT_HTTPGET => true,
             CURLOPT_USERAGENT => 'RaaSaaD-Crawler/1.0',
-            CURLOPT_HTTPHEADER => ['Accept: text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.1', 'Connection: close'],
+            CURLOPT_HTTPHEADER => array_merge($requestHeaders !== [] ? $requestHeaders : ['Accept: text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.1'], ['Connection: close']),
             CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$headers, &$status, &$headerBytes): int {
                 $length = strlen($line);
                 $headerBytes += $length;
@@ -169,7 +176,19 @@ final class SafeHttpFetcher
         return ['status'=>$status, 'headers'=>$headers, 'body'=>$body];
     }
 
-    private static function safeRedirectPath(string $host, string $currentPath, string $location): string
+    private static function validFetcherPath(string $path, bool $allowEncodedSlash): bool
+    {
+        if (!$allowEncodedSlash) {
+            return App::validRelativePath($path);
+        }
+        // Scoped npm package identifiers require exactly this one encoded separator.
+        if (preg_match('/%(?!2f)/i', $path)) {
+            return false;
+        }
+        return App::validRelativePath(str_ireplace('%2f', '/', $path));
+    }
+
+    private static function safeRedirectPath(string $host, string $currentPath, string $location, bool $allowEncodedSlash = false): string
     {
         if ($location === '' || strlen($location) > 4096 ||
             preg_match('/[\x00-\x20\x7F]/', $location) || str_contains($location, '#') ||
@@ -196,7 +215,7 @@ final class SafeHttpFetcher
         } else {
             throw new RuntimeException('Only absolute-path or same-origin HTTPS redirects are supported.');
         }
-        if (!App::validRelativePath($path)) {
+        if (!self::validFetcherPath($path, $allowEncodedSlash)) {
             throw new RuntimeException('Redirect path failed path validation.');
         }
         return $path;
