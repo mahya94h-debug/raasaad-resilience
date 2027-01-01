@@ -12,6 +12,24 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertIn('/v1/captures', SPEC['paths'])
         self.assertIn('/health/ready', SPEC['paths'])
 
+    def test_tenant_site_claim_endpoints_are_scoped_and_authenticated(self):
+        paths = [
+            '/v1/tenants/{tenantId}/site-claims',
+            '/v1/tenants/{tenantId}/site-claims/{claimId}',
+            '/v1/tenants/{tenantId}/site-claims/{claimId}/verify',
+            '/v1/tenants/{tenantId}/captures/{captureId}',
+        ]
+        for path in paths:
+            operations = SPEC['paths'][path]
+            operation = operations.get('post') or operations.get('get')
+            self.assertIn('serviceBearer', operation['security'][0])
+            self.assertTrue(any(p['name'] == 'tenantId' and p['in'] == 'path' for p in operation['parameters']))
+
+    def test_capture_schema_supports_tenant_binding(self):
+        schema = SPEC['components']['schemas']['CaptureCreate']
+        self.assertIn('tenantId', schema['properties'])
+        self.assertIn('sourceId', schema['required'])
+
     def test_mutations_require_service_auth(self):
         for path in ('/v1/sources', '/v1/captures'):
             operation = SPEC['paths'][path]['post']
