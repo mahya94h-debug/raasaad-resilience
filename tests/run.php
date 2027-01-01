@@ -42,6 +42,12 @@ $otherTenantRead = $app->handle('GET', '/v1/tenants/43/site-claims/' . $claimId,
 check($otherTenantRead['status'] === 404, 'tenant cannot read another tenant claim');
 $duplicateClaim = $app->handle('POST', '/v1/tenants/43/site-claims', $auth, json_encode(['host'=>'owned.example'], JSON_THROW_ON_ERROR));
 check($duplicateClaim['status'] === 409, 'a domain cannot be claimed by multiple tenants');
+$expiringClaim = $app->handle('POST', '/v1/tenants/42/site-claims', $auth, json_encode(['host'=>'renewable.example'], JSON_THROW_ON_ERROR));
+$pdo->prepare("UPDATE resilience_site_claims SET status = 'expired' WHERE id = ?")->execute([$expiringClaim['body']['id']]);
+$renewedClaim = $app->handle('POST', '/v1/tenants/43/site-claims', $auth, json_encode(['host'=>'renewable.example'], JSON_THROW_ON_ERROR));
+check($renewedClaim['status'] === 201, 'expired claim must be renewable');
+check($renewedClaim['body']['id'] === $expiringClaim['body']['id'], 'renewal should retain claim audit identity');
+
 
 $pdo->prepare("UPDATE resilience_sources SET status = 'active' WHERE id = ?")->execute([$tenantSourceId]);
 $tenantCapturePayload = json_encode([
