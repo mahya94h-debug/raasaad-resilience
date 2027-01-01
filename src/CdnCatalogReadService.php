@@ -30,16 +30,16 @@ final class CdnCatalogReadService
                 return $this->response(422,['error'=>'unknown_provider']);
             }
         }
-        $where="state='available_verified' AND redistribution_status='approved' AND instr(lower(package_name),lower(:term))>0";
+        $where="a.state='available_verified' AND a.redistribution_status='approved' AND p.enabled=1 AND instr(lower(a.package_name),lower(:term))>0";
         $params=['term'=>$term];
         if ($provider!=='') { $where.=' AND provider_id=:provider'; $params['provider']=$provider; }
-        $count=$this->db->prepare('SELECT COUNT(*) FROM resilience_cdn_artifacts WHERE '.$where);
+        $count=$this->db->prepare('SELECT COUNT(*) FROM resilience_cdn_artifacts a JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id WHERE '.$where);
         $count->execute($params);
         $total=(int)$count->fetchColumn();
         $stmt=$this->db->prepare(
-            'SELECT id,provider_id,package_name,version,path,media_type,byte_size,
-                    sri_sha256,sri_sha384,sri_sha512,license_id,attribution_text
-             FROM resilience_cdn_artifacts WHERE '.$where.'
+            'SELECT a.id,a.provider_id,a.package_name,a.version,a.path,a.media_type,a.byte_size,
+                    a.sri_sha256,a.sri_sha384,a.sri_sha512,a.license_id,a.attribution_text
+             FROM resilience_cdn_artifacts a JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id WHERE '.$where.'
              ORDER BY package_name ASC,version DESC,path ASC LIMIT :limit'
         );
         foreach ($params as $key=>$value) { $stmt->bindValue(':'.$key,$value,PDO::PARAM_STR); }
@@ -66,11 +66,13 @@ final class CdnCatalogReadService
             "SELECT
                 SUM(CASE WHEN state='discovered' THEN 1 ELSE 0 END) AS discovered,
                 SUM(CASE WHEN state='eligible_pending_ingestion' THEN 1 ELSE 0 END) AS eligible,
-                SUM(CASE WHEN state='available_verified' AND redistribution_status='approved' THEN 1 ELSE 0 END) AS available,
+                SUM(CASE WHEN a.state='available_verified' AND a.redistribution_status='approved' AND p.enabled=1 THEN 1 ELSE 0 END) AS available,
+                SUM(CASE WHEN a.state='available_verified' AND a.redistribution_status='approved' AND p.enabled=0 THEN 1 ELSE 0 END) AS inactive_available,
                 SUM(CASE WHEN state='quarantined' THEN 1 ELSE 0 END) AS quarantined,
                 SUM(CASE WHEN state='denied_rights' OR redistribution_status IN ('denied','revoked') THEN 1 ELSE 0 END) AS rights_blocked,
-                COALESCE(SUM(CASE WHEN state='available_verified' AND redistribution_status='approved' THEN byte_size ELSE 0 END),0) AS stored_bytes
-             FROM resilience_cdn_artifacts"
+                COALESCE(SUM(CASE WHEN a.state='available_verified' AND a.redistribution_status='approved' AND p.enabled=1 THEN a.byte_size ELSE 0 END),0) AS stored_bytes,
+                COALESCE(SUM(CASE WHEN a.state='available_verified' AND a.redistribution_status='approved' AND p.enabled=0 THEN a.byte_size ELSE 0 END),0) AS inactive_stored_bytes
+             FROM resilience_cdn_artifacts a JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id"
         )->fetch(PDO::FETCH_ASSOC);
         $providers=$this->db->query('SELECT COUNT(*) AS configured,SUM(CASE WHEN enabled=1 THEN 1 ELSE 0 END) AS enabled FROM resilience_cdn_providers')->fetch(PDO::FETCH_ASSOC);
         return $this->response(200,[
@@ -79,7 +81,8 @@ final class CdnCatalogReadService
             'providers'=>['configured'=>(int)$providers['configured'],'enabled'=>(int)$providers['enabled']],
             'artifacts'=>[
                 'discovered'=>(int)$counts['discovered'],'eligiblePendingIngestion'=>(int)$counts['eligible'],
-                'availableVerified'=>(int)$counts['available'],'quarantined'=>(int)$counts['quarantined'],
+                'availableVerified'=>(int)$counts['available'],'inactiveAvailableVerified'=>(int)$counts['inactive_available'],
+                'inactiveStoredBytes'=>(int)$counts['inactive_stored_bytes'],'quarantined'=>(int)$counts['quarantined'],
                 'rightsBlocked'=>(int)$counts['rights_blocked'],'storedBytes'=>(int)$counts['stored_bytes'],
             ],
             'coverage'=>null,
