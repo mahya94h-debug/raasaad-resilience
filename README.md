@@ -26,25 +26,18 @@ Keep important, lawfully accessible digital knowledge available during outages, 
 5. **User-facing through RaaSaaD:** GitHub is not a consumer portal or a dependency of runtime services.
 6. **Honest status:** archived copies are not necessarily live/current; display capture time, source, rights status, and integrity state.
 
-## Initial delivery sequence
-
-1. Repository foundation, threat model, data classification, CI and operational runbooks.
-2. Public-web archive MVP: allowlisted sources, crawl policy, WARC/WACZ-compatible capture strategy, deduplication and metadata.
-3. Library MVP: authorized open catalogs, metadata normalization, file validation, OCR/text extraction and full-text indexing.
-4. Website backup MVP: site-owner enrollment, scoped credentials, encrypted snapshots, retention policies and restore verification.
-5. Multi-site replication, offline recovery bundles, status monitoring and public RaaSaaD interfaces.
-
 ## Repository layout
 
-- `docs/` — architecture, security, operations and API contracts
-- `services/` — independently deployable service boundaries (added incrementally)
-- `infra/` — deployment and infrastructure definitions (added after threat model/review)
-- `.github/workflows/` — CI and supply-chain checks
+- `api/` — versioned OpenAPI contract
+- `src/`, `public/`, `database/` — internal PHP control-plane prototype
+- `tests/` — API contract and integration tests
+- `docs/` — architecture, threat model, operations and roadmap
+- `.github/workflows/` — CI checks
 
 ## Current maturity
 
-**Foundation / planning stage. Not production-ready.** Do not send real customer backups, secrets, or personal data to this repository. Do not expose an archive or backup endpoint publicly until authentication, authorization, isolation, encryption, retention, abuse controls and restore tests are implemented.
+**Internal prototype only; not production-ready.** The service can register sources, hold them for operator review, and enqueue idempotent capture requests for approved sources. It does not fetch pages, store archive objects, verify domain ownership, expose a user portal, or perform website backups/restores. Do not send customer data, secrets, or real backups to this repository. Do not expose its API publicly.
 
 ## Development
 
-See [Architecture](docs/ARCHITECTURE.md), [Security](SECURITY.md), [Roadmap](docs/ROADMAP.md), and [Operations](docs/OPERATIONS.md).
+See [Control-plane setup](docs/CONTROL-PLANE.md), [Architecture](docs/ARCHITECTURE.md), [Security](SECURITY.md), [Threat model](docs/THREAT-MODEL.md), [Roadmap](docs/ROADMAP.md), and [Operations](docs/OPERATIONS.md).
