@@ -86,6 +86,14 @@ Rejecting a catalog item, or changing metadata on a previously reviewed item, at
 
 Run the purge worker separately with `php bin/purge-library-index-once.php` using the dedicated indexer environment. It never runs migrations or enables itself. Monitor pending/failed purge events; a failed deletion must be treated as an unresolved rights-removal incident, not silently ignored. This is an internal index-maintenance mechanism only: no public search endpoint or reader-facing content route is introduced. Original binary objects and extracted text are retained privately pending a separately approved retention/deletion policy; index deletion alone is not full data erasure.
 
+## Sandboxed PDF text extraction
+
+PDFs that passed rights approval, quarantine validation and malware scanning can now be processed by a dedicated Poppler text-extraction stage. The worker verifies the content-addressed object before copying it into a private mode-0600 workspace, invokes `pdftotext` through an argument-array process call (never a shell), and runs it under `prlimit` CPU, address-space, file-size, process-count and descriptor ceilings. Wall-clock time, parser stdout, page count, per-page characters and total extracted characters are independently bounded. Output is split into page-level text documents with stable page provenance and the same SHA-256/outbox persistence contract as EPUB.
+
+The systemd template runs under a separate non-login identity, with `PrivateNetwork=yes`, a read-only object store, a private writable workspace, cgroup memory/CPU/task limits, and a hard runtime ceiling. The one-shot command rechecks current rights and clean scan status after parsing and before committing extracted text. It does not expose PDF bytes or text. PDFs without an extractable text layer fail with an explicit OCR-required result; OCR is not silently attempted.
+
+Install Poppler utilities and util-linux on the isolated staging host, apply migrations separately, provision the dedicated PDF environment and identity, then invoke a reviewed file UUID using `systemctl start 'raasaad-resilience-pdf-extractor@FILE_UUID.service'`. This template is not enabled by default and no production host is changed by the repository commit.
+
 ## Remaining library work
 
 1. Implement bounded, provider-specific Open Library and Crossref connector adapters with retry/backoff, rate limits and provenance preservation.
