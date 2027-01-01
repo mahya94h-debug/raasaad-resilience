@@ -36,7 +36,7 @@ function captureWorkerTests(): void
     $result = $worker->runOnce();
     $expected = hash('sha256','<html>ok</html>');
     if ($result['status'] !== 'stored' || $result['sha256'] !== $expected ||
-        $result['bytes'] !== 14 || count($completed) !== 1 || $completed[0][2] !== $expected ||
+        $result['bytes'] !== strlen('<html>ok</html>') || count($completed) !== 1 || $completed[0][2] !== $expected ||
         !$store->verify($expected) || $failed !== []) {
         throw new RuntimeException('worker must fetch, content-address, and acknowledge a successful capture');
     }
