@@ -57,6 +57,19 @@ function safeHttpFetcherTests(): void
         !in_array('Accept: application/json',$npmCalls[0][2]??[],true)) {
         throw new RuntimeException('scoped npm paths and bounded Accept headers must be preserved exactly');
     }
+    $npmFetcher->fetch('data.jsdelivr.com','/v1/packages/npm/bootstrap',1024,false,[
+        'Accept: application/json',
+        'User-Agent: RaaSaaD CDN mirror metadata sync (+https://raasaad.ir/)',
+    ]);
+    if (!in_array('User-Agent: RaaSaaD CDN mirror metadata sync (+https://raasaad.ir/)',$npmCalls[1][2]??[],true)) {
+        throw new RuntimeException('provider-specific safe User-Agent must be preserved for metadata APIs');
+    }
+    try {
+        $npmFetcher->fetch('data.jsdelivr.com','/v1/packages/npm/bootstrap',1024,false,["User-Agent: valid\\r\\nX-Evil: yes"]);
+        throw new RuntimeException('User-Agent header injection must be rejected');
+    } catch (RuntimeException $e) {
+        if ($e->getMessage()==='User-Agent header injection must be rejected') { throw $e; }
+    }
     try {
         $npmFetcher->fetch('registry.npmjs.org','/@scope%2Fpackage/-/package-1.0.0.tgz',1024);
         throw new RuntimeException('encoded slash must remain disabled for ordinary fetches');
