@@ -39,7 +39,8 @@ The checklist below reflects the code currently in `main`. A merged implementati
 - [x] Private PDF intake gate with size/signature checks, quarantine, fail-closed ClamAV scanning and private object storage.
 - [x] Bounded, non-extracting EPUB ZIP/container validation with path, symlink, XML and decompression-limit checks.
 - [x] EPUB intake through rights approval, quarantine, bounded container validation, fail-closed malware scan and private object storage.
-- [ ] PDF structural/active-content analysis, EPUB content sanitization, OCR and full-text extraction.
+- [x] Bounded EPUB XHTML-to-text extraction with source-member provenance and active-element exclusion.
+- [ ] PDF text/OCR extraction, language detection, persistent extracted-text storage and full-text indexing.
 - [ ] Language detection, provenance/license display and takedown workflow.
 - [ ] Public search integration for eligible materials.
 
