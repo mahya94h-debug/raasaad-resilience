@@ -78,7 +78,7 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [x] Define initial provider inventory and fail-closed rights/redistribution policy.
 - [x] Define developer migration guide and security threat model.
 - [x] Add disabled-by-default provider registry, strict HTTPS source-host allowlists and normalized catalog/ingestion schema.
-- [ ] Implement provider connector interfaces and normalized package/artifact coordinate schema.
+- [x] Implement provider connector interfaces and normalized package/artifact coordinate schema.
 - [x] Implement read-only cdnjs official catalog adapter with bounded responses, exact-version manifests and SRI validation.
 - [x] Implement idempotent, bounded cdnjs metadata synchronization into the artifact catalog; keep rights pending and providers disabled by default.
 - [x] Implement full cdnjs catalog discovery with deterministic ordering, durable per-library checkpoints, bounded batches, idempotent resume and scheduled systemd templates (staging activation pending).
@@ -89,8 +89,10 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [ ] Implement provider-specific license evidence, attribution and takedown policy records.
 - [ ] Implement bounded, resumable ingestion jobs with quotas, leases, rate limits and retry/backoff.
 - [x] Implement rights-gated cdnjs artifact ingestion with private quarantine, ClamAV fail-closed scanning, SRI verification and SHA-256 content-addressed storage.
-- [ ] Expand archive/package validation, malware scanning policy and SHA-256/SRI manifest generation for all provider formats.
-- [ ] Implement immutable object publication and catalog-to-object integrity reconciliation.
+- [ ] Add bounded streaming npm tarball ingestion, gzip/tar validation without extraction, SRI verification and fail-closed malware scanning before any npm package download is enabled.
+- [ ] Implement immutable npm tarball object publication and catalog-to-object integrity reconciliation.
+- [x] Add idempotent npm tarball candidate discovery with exact source and strong SRI checks; candidates remain rights-pending and no bytes are downloaded.
+- [x] Define portability, interoperability, migration rollback and independent-mirror exit guarantees.
 - [x] Implement read-only cdnjs local delivery (GET/HEAD, conditional ETag, MIME, CORS, nosniff and bounded cache) through Nginx internal object redirects; no origin fallback.
 - [ ] Complete production range/load verification, purge propagation and immutable-cache policy for all providers.
 - [x] Implement public verified catalog search API and measured status endpoint with no fabricated coverage percentage.
