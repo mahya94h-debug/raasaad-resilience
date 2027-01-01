@@ -192,6 +192,13 @@ function npmRegistryReadTests(PDO $pdo): void
         throw new RuntimeException('npm registry must be restricted to the CDN hostname.');
     }
 
+    $pdo->exec("UPDATE resilience_cdn_providers SET enabled=0 WHERE provider_id='npm'");
+    $disabled = $app->handle('GET','/npm/raasaad-local-registry-test',$headers,'');
+    if ($disabled['status'] !== 503) {
+        throw new RuntimeException('disabling the npm provider must immediately stop registry reads.');
+    }
+    $pdo->exec("UPDATE resilience_cdn_providers SET enabled=1 WHERE provider_id='npm'");
+
     $pdo->prepare('DELETE FROM resilience_cdn_audit_events WHERE artifact_id IN ('.implode(',',array_fill(0,count($artifacts),'?')).')')->execute($artifacts);
     $pdo->prepare('DELETE FROM resilience_cdn_artifacts WHERE id IN ('.implode(',',array_fill(0,count($artifacts),'?')).')')->execute($artifacts);
     $names = ['raasaad-local-registry-test',$scoped,'raasaad-missing-object-test'];
