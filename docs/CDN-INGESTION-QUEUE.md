@@ -32,4 +32,4 @@ Install the environment file root-owned mode 0640, point it to the same persiste
 
 ## Limits and next controls
 
-This first queue is cdnjs-only. It does not automatically approve catalog entries, bulk mirror every file, ingest npm packages, implement per-provider bandwidth/storage quotas, purge edge caches, or guarantee a complete dependency graph. A production rollout still requires staging validation, disk/bandwidth quotas, monitoring, rate-policy review, rights-revocation drills and an outage simulation. Keep provider disabled until those gates are explicitly approved.
+This queue supports cdnjs and jsDelivr static assets. npm tarballs remain on their separate streaming/manifest validation path. It does not automatically approve catalog entries, bulk mirror every file, ingest every npm package, implement per-provider bandwidth/storage quotas, purge edge caches, or guarantee a complete dependency graph. A production rollout still requires staging validation, disk/bandwidth quotas, monitoring, rate-policy review, rights-revocation drills and an outage simulation. Keep provider disabled until those gates are explicitly approved.
