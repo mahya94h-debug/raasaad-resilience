@@ -34,6 +34,7 @@ final class CdnjsCatalogConnector
             throw new RuntimeException('cdnjs search response has an invalid results collection.');
         }
         $results = [];
+        $registry = new CdnProviderRegistry();
         foreach ($data['results'] as $entry) {
             if (!is_array($entry) || !isset($entry['name']) || !is_string($entry['name']) ||
                 !$this->validLibraryName($entry['name'])) {
@@ -41,7 +42,7 @@ final class CdnjsCatalogConnector
             }
             $results[] = [
                 'name'=>$entry['name'],
-                'latest_url'=>isset($entry['latest']) && is_string($entry['latest']) ? $entry['latest'] : null,
+                'latest_url'=>isset($entry['latest']) && is_string($entry['latest']) && $registry->allowsSourceUri('cdnjs', $entry['latest']) ? $entry['latest'] : null,
                 'version'=>isset($entry['version']) && is_string($entry['version']) ? $entry['version'] : null,
                 'description'=>isset($entry['description']) && is_string($entry['description']) ? $entry['description'] : null,
             ];
@@ -75,7 +76,7 @@ final class CdnjsCatalogConnector
         }
         return [
             'name'=>$name,
-            'version'=>isset($data['version']) && is_string($data['version']) ? $data['version'] : null,
+            'version'=>isset($data['version']) && is_string($data['version']) && $this->validExactVersion($data['version']) ? $data['version'] : null,
             'versions'=>array_values(array_unique($versions)),
             'license'=>$data['license'] ?? null,
             'description'=>isset($data['description']) && is_string($data['description']) ? $data['description'] : null,
@@ -103,11 +104,14 @@ final class CdnjsCatalogConnector
             throw new RuntimeException('cdnjs version SRI metadata is invalid.');
         }
         $files = [];
+        $seenFiles = [];
         foreach ($data['files'] as $file) {
             if (!is_string($file) || $file === '' || strlen($file) > 1024 ||
-                str_starts_with($file, '/') || !App::validRelativePath('/' . $file)) {
+                str_starts_with($file, '/') || isset($seenFiles[$file]) ||
+                str_contains($file, '?') || str_contains($file, '#') || !App::validRelativePath('/' . $file)) {
                 throw new RuntimeException('cdnjs version response contains an unsafe file path.');
             }
+            $seenFiles[$file] = true;
             $sri = $sriMap[$file] ?? null;
             if ($sri !== null && (!is_string($sri) ||
                 !preg_match('/^sha(?:256|384|512)-[A-Za-z0-9+\/=]+$/D', $sri))) {
