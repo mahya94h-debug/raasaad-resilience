@@ -919,6 +919,111 @@
           }
         }
       }
+    },
+    "/v1/operator/cdn/review-queue": {
+      "get": {
+        "operationId": "listCdnRightsReviewQueue",
+        "tags": [
+          "CDN catalog"
+        ],
+        "security": [
+          {
+            "operatorBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pending CDN rights review queue"
+          },
+          "401": {
+            "description": "Operator authentication required"
+          }
+        }
+      }
+    },
+    "/v1/operator/cdn/artifacts/{artifactId}/decision": {
+      "post": {
+        "operationId": "decideCdnArtifactRights",
+        "tags": [
+          "CDN catalog"
+        ],
+        "security": [
+          {
+            "operatorBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "artifactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action",
+                  "reason"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "deny",
+                      "revoke"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 500
+                  },
+                  "licenseId": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "licenseEvidenceUri": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 2048
+                  },
+                  "attributionText": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rights decision recorded"
+          },
+          "401": {
+            "description": "Operator authentication required"
+          },
+          "404": {
+            "description": "Artifact not found"
+          },
+          "409": {
+            "description": "Invalid state transition"
+          },
+          "422": {
+            "description": "Invalid rights evidence or decision"
+          }
+        }
+      }
     }
   },
   "components": {
