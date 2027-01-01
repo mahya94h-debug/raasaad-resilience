@@ -173,8 +173,8 @@ final class CaptureLeaseService
     private function jsonObject(string $raw): ?array
     {
         try {
-            $data = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
-            return is_array($data) && !array_is_list($data) ? $data : null;
+            $data = json_decode($raw, false, 8, JSON_THROW_ON_ERROR);
+            return $data instanceof \\stdClass ? (array) $data : null;
         } catch (\JsonException) {
             return null;
         }
