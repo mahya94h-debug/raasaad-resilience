@@ -114,7 +114,7 @@ final class JsDelivrDataConnector
             'Accept: application/json',
             'User-Agent: RaaSaaD-CDN-Mirror/1.0 (+https://raasaad.ir/)',
         ]);
-        if($response['status']!==200) throw new RuntimeException('jsDelivr metadata API returned a non-success status.');
+        if($response['status']!==200) throw new RuntimeException('jsDelivr metadata API returned a non-success status.',(int)$response['status']);
         try { $data=json_decode($response['body'],true,48,JSON_THROW_ON_ERROR); }
         catch(JsonException) { throw new RuntimeException('jsDelivr metadata API returned invalid JSON.'); }
         if(!is_array($data) || array_is_list($data)) throw new RuntimeException('jsDelivr metadata API returned an invalid JSON object.');
