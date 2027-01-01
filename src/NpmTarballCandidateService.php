@@ -46,7 +46,8 @@ final class NpmTarballCandidateService
         foreach ($packages as $package) {
             try {
                 $metadata=json_decode((string)$package['metadata_json'],true,64,JSON_THROW_ON_ERROR);
-                if (!is_array($metadata) || !isset($metadata['versions']) || !is_array($metadata['versions'])) {
+                if (!is_array($metadata) || ($metadata['name']??null)!==$package['package_name'] ||
+                    !isset($metadata['versions']) || !is_array($metadata['versions'])) {
                     throw new RuntimeException('Stored npm metadata has an invalid shape.');
                 }
                 $versions=$metadata['versions'];
@@ -74,7 +75,8 @@ final class NpmTarballCandidateService
                     $skippedForPackage=0;
                     foreach ($versionNames as $version) {
                         $manifest=$versions[$version]??null;
-                        if (!is_array($manifest) || !is_string($version) || !$this->validVersion($version)) {
+                        if (!is_array($manifest) || !is_string($version) || !$this->validVersion($version) ||
+                            ($manifest['name']??null)!==$package['package_name'] || ($manifest['version']??null)!==$version) {
                             $skippedForPackage++;
                             continue;
                         }
