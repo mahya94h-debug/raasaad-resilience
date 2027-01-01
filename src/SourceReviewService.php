@@ -33,10 +33,9 @@ final class SourceReviewService
         if (!$this->authorized($headers)) {
             return ['status'=>401, 'body'=>['error'=>'operator_unauthorized']];
         }
-        $operatorId = $headers['x-operator-id'] ?? $headers['X-Operator-Id'] ?? '';
-        if (!is_string($operatorId) || !preg_match('/^[A-Za-z0-9._@-]{3,64}$/D', $operatorId)) {
-            return ['status'=>422, 'body'=>['error'=>'invalid_operator_identity']];
-        }
+        $authorization = $headers['authorization'] ?? $headers['Authorization'] ?? '';
+        preg_match('/^Bearer (.+)$/D', $authorization, $credential);
+        $operatorId = 'credential-' . substr(hash('sha256', $credential[1]), 0, 16);
         try {
             $data = json_decode($rawBody, true, 8, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
