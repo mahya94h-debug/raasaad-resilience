@@ -170,5 +170,15 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertIn('RESILIENCE_RESTORE_STAGING_ROOT=', restorer)
         self.assertNotIn('RESILIENCE_WORKER_TOKEN', restorer)
 
+    def test_cdn_rights_review_is_operator_only_and_fail_closed(self):
+        queue = SPEC['paths']['/v1/operator/cdn/review-queue']['get']
+        decision = SPEC['paths']['/v1/operator/cdn/artifacts/{artifactId}/decision']['post']
+        self.assertIn('operatorBearer', queue['security'][0])
+        self.assertIn('operatorBearer', decision['security'][0])
+        schema = decision['requestBody']['content']['application/json']['schema']
+        self.assertFalse(schema['additionalProperties'])
+        self.assertEqual(set(schema['properties']['action']['enum']), {'approve', 'deny', 'revoke'})
+        self.assertEqual(schema['properties']['reason']['minLength'], 10)
+
 if __name__ == '__main__':
     unittest.main()
