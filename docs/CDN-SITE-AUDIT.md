@@ -40,4 +40,12 @@ For npm static files, submit the exact package, version and path coordinates to 
 
 ## Portability and safety
 
+Generate a provider-specific availability plan from the audit report:
+
+~~~sh
+php bin/build-cdn-migration-plan.php ./cdn-audit-report.json --output=./cdn-migration-plan.json
+~~~
+
+The plan deduplicates exact cdnjs and npm file coordinates into bounded POST request bodies and lists Google Fonts family checks separately. It is still offline and does not submit requests. Review the report and plan, submit them to the documented availability APIs, then use only confirmed available URLs and SRI values.
+
 The command does not rewrite HTML, CSS, JavaScript, lockfiles or build configuration. It does not install an SDK, create an account, contact RaaSaaD, upload a dependency list or modify the source directory. Developers choose which exact dependencies to migrate and can keep their own origin or another independent mirror as a fallback.
