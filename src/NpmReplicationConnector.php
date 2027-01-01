@@ -40,7 +40,9 @@ final class NpmReplicationConnector
             throw new RuntimeException('npm replication feed returned invalid JSON.');
         }
         if (!is_array($data) || array_is_list($data) ||
-            !isset($data['results']) || !is_array($data['results']) || !array_is_list($data['results']) ||
+            (!isset($data['results']) && !isset($data['result'])) ||
+            (isset($data['results']) && isset($data['result'])) ||
+            !is_array($data['results'] ?? $data['result']) || !array_is_list($data['results'] ?? $data['result']) ||
             !array_key_exists('last_seq', $data)) {
             throw new RuntimeException('npm replication feed response has an invalid shape.');
         }
@@ -52,7 +54,7 @@ final class NpmReplicationConnector
         }
 
         $changes = [];
-        foreach ($data['results'] as $entry) {
+        foreach (($data['results'] ?? $data['result']) as $entry) {
             if (!is_array($entry) || !isset($entry['id'], $entry['seq']) ||
                 !is_string($entry['id']) || !$this->validPackageName($entry['id']) ||
                 !isset($entry['changes']) || !is_array($entry['changes']) || !array_is_list($entry['changes']) ||
@@ -98,7 +100,7 @@ final class NpmReplicationConnector
         if (strlen($name) < 1 || strlen($name) > 214) {
             return false;
         }
-        $segment = '[a-z0-9][a-z0-9._~-]*';
+        $segment = '[A-Za-z0-9][A-Za-z0-9._~-]*';
         if (preg_match('/^' . $segment . '$/D', $name)) {
             return true;
         }
