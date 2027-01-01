@@ -1,6 +1,6 @@
 # RaaSaaD CDN — developer guide
 
-Status: cdnjs delivery and npm-compatible read-only registry routes are implemented in the repository. They are not production-live until DNS, TLS, Nginx routing, artifact availability, capacity and outage tests are completed.
+Status: cdnjs and jsDelivr npm static-asset delivery plus npm-compatible read-only registry routes are implemented in the repository. They are not production-live until DNS, TLS, Nginx routing, artifact availability, capacity and outage tests are completed.
 
 ## Why use the RaaSaaD mirror?
 
@@ -19,9 +19,6 @@ registry=https://cdn.raasaad.ir/npm/
 <!-- cdnjs library: exact version and file -->
 <link rel="stylesheet"
       href="https://cdn.raasaad.ir/cdnjs/bootstrap/5.3.3/css/bootstrap.min.css">
-
-<!-- jsDelivr npm asset: exact version and file -->
-<script src="https://cdn.raasaad.ir/jsdelivr/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
 
 <!-- jsDelivr npm asset: exact version and file -->
 <script src="https://cdn.raasaad.ir/jsdelivr/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
