@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Raasaad\Resilience\ContentAddressedFilesystemStore;
 use Raasaad\Resilience\LibraryPdfTextPersistenceService;
 use Raasaad\Resilience\PdfOcrExtractor;
+use Raasaad\Resilience\SandboxedProcessRunner;
 
 function libraryPdfOcrTests(PDO $pdo): void
 {
@@ -97,4 +98,24 @@ function libraryPdfOcrTests(PDO $pdo): void
     if(!$textLayerBlocked || $rasterCalled){
         throw new RuntimeException('OCR fallback must refuse PDFs that already contain a searchable text layer.');
     }
+
+    // Exercise the real process wrapper: shell metacharacters must remain literal.
+    $processRunner=new SandboxedProcessRunner('/usr/bin/prlimit');
+    $marker=$root.'/shell-command-must-not-run';
+    $literal=';touch '.$marker;
+    $processResult=$processRunner->run(['/usr/bin/printf',$literal],$work,[
+        'wall_seconds'=>3,'cpu_seconds'=>2,'memory_bytes'=>134217728,
+        'max_output_bytes'=>1024,'max_file_bytes'=>1024,
+    ]);
+    if($processResult['exit_code']!==0 || $processResult['stdout']!==$literal || file_exists($marker)){
+        throw new RuntimeException('Sandboxed process runner must never interpret arguments through a shell.');
+    }
+    $timeoutBlocked=false;
+    try{
+        $processRunner->run(['/usr/bin/sleep','2'],$work,[
+            'wall_seconds'=>1,'cpu_seconds'=>1,'memory_bytes'=>134217728,
+            'max_output_bytes'=>1024,'max_file_bytes'=>1024,
+        ]);
+    }catch(RuntimeException){$timeoutBlocked=true;}
+    if(!$timeoutBlocked){throw new RuntimeException('Sandboxed process runner must enforce wall-clock timeouts.');}
 }
