@@ -189,6 +189,9 @@ libraryIndexOutboxTests($pdo);
 
 require __DIR__ . '/library_pdf_text_extraction_test.php';
 libraryPdfTextExtractionTests($pdo);
+
+require __DIR__ . '/library_pdf_ocr_test.php';
+libraryPdfOcrTests($pdo);
 robotsRefreshTests($pdo, $app, $auth);
 
 echo "Control-plane integration tests passed.\n";
