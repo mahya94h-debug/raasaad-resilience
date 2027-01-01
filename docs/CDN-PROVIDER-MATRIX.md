@@ -4,8 +4,8 @@ This is an initial engineering inventory, not blanket permission to copy or redi
 
 | Provider / ecosystem | Discovery mechanism | Candidate content | Initial policy |
 |---|---|---|---|
-| cdnjs | Official `api.cdnjs.com` libraries and version endpoints | Curated JS, CSS and fonts | First connector; verify per-library license and source metadata |
-| npm | Official replication feed at `replicate.npmjs.com/registry/_changes` plus direct packuments at `registry.npmjs.org/{package}` | Package change IDs first; exact package versions and tarballs in later stages | Resumable feed and bounded metadata implemented; exact tarball candidates are now queued for manual rights review. Download and delivery remain separate, not implemented |
+| cdnjs | Official `api.cdnjs.com` full catalog and version endpoints | Curated JS, CSS and fonts | Catalog discovery, exact-version delivery and operator-approved queued ingestion implemented; provider remains disabled pending staging/release gates |
+| npm | Official replication feed plus exact packuments and tarball metadata | Exact package versions and `.tgz` tarballs | Resumable discovery, rights-pending candidates, streaming transfer, archive validation, SRI/ClamAV ingestion path, local read-only npm registry, availability API and lockfile migration tool implemented. Ingestion is operator-approved; provider remains disabled until rollout gates pass |
 | jsDelivr | Official `data.jsdelivr.com` exact-version npm/GitHub metadata, flat file manifests and npm entrypoints | Metadata, file hashes/sizes and entrypoint hints | Bounded read-only connector implemented; no search endpoint/global crawl, no auto-download or rights approval; 100 MiB npm / 50 MiB GitHub file-list ceilings and contact before sustained 100+ RPM |
 | unpkg | npm-backed package/version/file URLs | npm package files | Compatibility mapping to npm coordinates; do not create a second unbounded source crawler |
 | Google Fonts | Official catalog and CSS/API metadata | Font binaries and stylesheets | Allow only families with verified redistribution license and required attribution; normalize CSS references to local immutable font URLs |
