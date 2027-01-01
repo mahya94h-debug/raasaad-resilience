@@ -1,0 +1,13 @@
+[Unit]
+Description=Schedule low-rate jsDelivr metadata discovery
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=10min
+RandomizedDelaySec=30s
+AccuracySec=1s
+Persistent=true
+Unit=raasaad-resilience-jsdelivr-metadata.service
+
+[Install]
+WantedBy=timers.target
