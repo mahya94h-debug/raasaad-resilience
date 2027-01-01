@@ -196,6 +196,12 @@ npmRegistryReadTests($pdo);
 require __DIR__ . '/npm_lockfile_migration_test.php';
 npmLockfileMigrationTests();
 
+require __DIR__ . '/jsdelivr_catalog_connector_test.php';
+jsdelivrCatalogConnectorTests();
+
+require __DIR__ . '/jsdelivr_catalog_sync_test.php';
+jsdelivrCatalogSyncTests($pdo);
+
 require __DIR__ . '/safe_http_stream_fetcher_test.php';
 safeHttpStreamFetcherTests();
 
