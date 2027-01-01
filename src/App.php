@@ -174,15 +174,6 @@ final class App
                 return $cssDelivery->serve($fontCssMatch[1], $fontCssMatch[2], $method, $headers);
             }
             if (str_starts_with($path, '/fonts/google/')) {
-                if (preg_match('#^/fonts/google/([^/]+)/([a-f0-9]{64})\\.css$#iD', $path, $fontCssMatch)) {
-                    $objectRoot = getenv('RESILIENCE_OBJECT_STORE_ROOT') ?: '';
-                    if ($objectRoot === '') return $this->response(503, ['error'=>'cdn_storage_unavailable']);
-                    $stylesheet = new GoogleFontsStylesheetDeliveryService(
-                        $this->db,
-                        new ContentAddressedFilesystemStore($objectRoot, true)
-                    );
-                    return $stylesheet->serve($fontCssMatch[1], $fontCssMatch[2], $method, $headers);
-                }
                 if (!preg_match('#^/fonts/google/([A-Za-z0-9%._+-]{1,500})/(v[0-9]{1,12})/([^/]{1,300})$#D', $path, $fontMatch)) {
                     return $this->response(404, ['error'=>'not_found']);
                 }
