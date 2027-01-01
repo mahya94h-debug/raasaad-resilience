@@ -22,6 +22,101 @@ final class CdnjsCatalogSyncService
         $this->db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     }
 
+    /** @return array{status:string,catalog_count:int,processed:int,remaining:int,completed:bool,last_library:?string} */
+    public function syncCatalogBatch(int $limit = 10): array
+    {
+        if ($limit < 1 || $limit > 50) {
+            throw new RuntimeException('CDN catalog batch must be between 1 and 50 libraries.');
+        }
+        $provider = $this->db->prepare('SELECT enabled FROM resilience_cdn_providers WHERE provider_id = :id');
+        $provider->execute(['id'=>'cdnjs']);
+        $providerRow = $provider->fetch();
+        if (!$providerRow || (int) $providerRow['enabled'] !== 1) {
+            return [
+                'status'=>'disabled','catalog_count'=>0,'processed'=>0,'remaining'=>0,
+                'completed'=>false,'last_library'=>null,
+            ];
+        }
+
+        $snapshot = $this->connector->listLibraries();
+        $now = gmdate('c');
+        $this->db->prepare(
+            "INSERT INTO resilience_cdn_provider_sync_state (provider_id,cursor,updated_at)
+             VALUES ('cdnjs',NULL,:updated)
+             ON CONFLICT(provider_id) DO NOTHING"
+        )->execute(['updated'=>$now]);
+
+        $state = $this->db->prepare(
+            'SELECT cursor FROM resilience_cdn_provider_sync_state WHERE provider_id = :provider'
+        );
+        $state->execute(['provider'=>'cdnjs']);
+        $cursor = $state->fetchColumn();
+        $lastName = null;
+        if (is_string($cursor) && $cursor !== '') {
+            try {
+                $decoded = json_decode($cursor, true, 8, JSON_THROW_ON_ERROR);
+            } catch (\\JsonException) {
+                throw new RuntimeException('cdnjs catalog checkpoint is corrupt; operator recovery is required.');
+            }
+            if (!is_array($decoded) || !isset($decoded['last_name']) || !is_string($decoded['last_name']) ||
+                !$this->validCheckpointName($decoded['last_name'])) {
+                throw new RuntimeException('cdnjs catalog checkpoint has an invalid shape.');
+            }
+            $lastName = $decoded['last_name'];
+        }
+
+        $remainingNames = array_values(array_filter(
+            $snapshot['names'],
+            static fn (string $name): bool => $lastName === null || strcmp($name, $lastName) > 0
+        ));
+        $batch = array_slice($remainingNames, 0, $limit);
+        $processed = 0;
+        $lastProcessed = $lastName;
+        foreach ($batch as $name) {
+            try {
+                $this->syncLibrary($name, 3);
+            } catch (Throwable $e) {
+                $this->db->prepare(
+                    "UPDATE resilience_cdn_provider_sync_state
+                     SET last_error_code = 'catalog_batch_failed', updated_at = :updated
+                     WHERE provider_id = 'cdnjs'"
+                )->execute(['updated'=>gmdate('c')]);
+                throw $e;
+            }
+            $lastProcessed = $name;
+            $processed++;
+            $checkpoint = json_encode(['last_name'=>$lastProcessed], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+            $this->db->prepare(
+                "UPDATE resilience_cdn_provider_sync_state
+                 SET cursor = :cursor, last_error_code = NULL, updated_at = :updated
+                 WHERE provider_id = 'cdnjs'"
+            )->execute(['cursor'=>$checkpoint,'updated'=>gmdate('c')]);
+        }
+
+        $completed = count($remainingNames) <= $processed;
+        if ($completed) {
+            $this->db->prepare(
+                "UPDATE resilience_cdn_provider_sync_state
+                 SET cursor = NULL, last_success_at = :success, last_error_code = NULL, updated_at = :updated
+                 WHERE provider_id = 'cdnjs'"
+            )->execute(['success'=>gmdate('c'),'updated'=>gmdate('c')]);
+        }
+
+        return [
+            'status'=>'ok',
+            'catalog_count'=>$snapshot['total'],
+            'processed'=>$processed,
+            'remaining'=>max(0, count($remainingNames) - $processed),
+            'completed'=>$completed,
+            'last_library'=>$processed > 0 ? $lastProcessed : null,
+        ];
+    }
+
+    private function validCheckpointName(string $name): bool
+    {
+        return strlen($name) <= 200 && (bool) preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/D', $name);
+    }
+
     /** @return array{library:string,versions_processed:int,artifacts_created:int,artifacts_seen:int} */
     public function syncLibrary(string $library, int $maxVersions = 3): array
     {
