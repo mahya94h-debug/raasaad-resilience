@@ -104,7 +104,7 @@ final class EpubTextExtractor
             if ($bodies === false || $bodies->length !== 1) {
                 throw new RuntimeException('EPUB XHTML must contain exactly one body element.');
             }
-            $text = html_entity_decode($bodies->item(0)->textContent ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $text = (string)($bodies->item(0)->textContent ?? '');
             $text = preg_replace('/[\p{Z}\s]+/u', ' ', $text);
             if (!is_string($text)) {
                 throw new RuntimeException('EPUB text normalization failed.');
