@@ -319,6 +319,14 @@ final class LibraryCatalogService
      */
     private function queueIndexReindex(string $itemId, string $now): void
     {
+        // Pending tombstones are superseded by the renewed approval. In-flight
+        // tombstones recheck status and repair any delete/index race themselves.
+        $cancel = $this->db->prepare(
+            "UPDATE resilience_library_index_purge_outbox SET status='cancelled',lease_token=NULL,
+             lease_owner=NULL,lease_until=NULL,updated_at=:updated
+             WHERE item_id=:item AND status='pending'"
+        );
+        $cancel->execute(['updated'=>$now,'item'=>$itemId]);
         $select = $this->db->prepare(
             'SELECT d.id,d.content_sha256 FROM resilience_library_text_documents d
              INNER JOIN resilience_library_files f ON f.id=d.file_id
@@ -352,12 +360,18 @@ final class LibraryCatalogService
              WHERE f.item_id=:item'
         );
         $select->execute(['item'=>$itemId]);
+        $exists = $this->db->prepare(
+            "SELECT 1 FROM resilience_library_index_purge_outbox
+             WHERE document_id=:document AND status IN ('pending','processing') LIMIT 1"
+        );
         $insert = $this->db->prepare(
             "INSERT INTO resilience_library_index_purge_outbox
              (id,item_id,document_id,status,attempts,available_at,created_at,updated_at)
              VALUES (:id,:item,:document,'pending',0,:available,:created,:updated)"
         );
         foreach ($select->fetchAll(PDO::FETCH_COLUMN) as $documentId) {
+            $exists->execute(['document'=>$documentId]);
+            if ($exists->fetchColumn()) { continue; }
             $insert->execute(['id'=>self::uuid(),'item'=>$itemId,'document'=>$documentId,
                 'available'=>$now,'created'=>$now,'updated'=>$now]);
         }
