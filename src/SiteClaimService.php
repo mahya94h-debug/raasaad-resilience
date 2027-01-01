@@ -28,6 +28,11 @@ final class SiteClaimService
         if (!$data || array_diff(array_keys($data), ['host'])) {
             return $this->response(422, ['error' => 'invalid_site_claim']);
         }
+        $pending = $this->db->prepare("SELECT COUNT(*) FROM resilience_site_claims WHERE tenant_id = :tenant AND status = 'pending_verification' AND expires_at > :now");
+        $pending->execute(['tenant'=>$tenantId, 'now'=>gmdate('c')]);
+        if ((int) $pending->fetchColumn() >= 10) {
+            return $this->response(429, ['error' => 'pending_claim_limit_reached']);
+        }
         $host = strtolower(trim((string) ($data['host'] ?? '')));
         if (!App::validHost($host)) {
             return $this->response(422, ['error' => 'invalid_host']);
