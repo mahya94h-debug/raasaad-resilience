@@ -85,6 +85,12 @@ function npmPackageFileReviewTests(PDO $pdo): void
         !str_contains($queue['body']['notice'],'not inherited')) {
         throw new RuntimeException('operator must see pending npm files and the explicit non-inheritance warning.');
     }
+    putenv('RESILIENCE_OBJECT_STORE_ROOT='.$objects);
+    $app=new App($pdo);
+    $appQueue=$app->handle('GET','/v1/operator/npm/files/review-queue',$headers,'');
+    if($appQueue['status']!==200 || count($appQueue['body']['data'])!==5) {
+        throw new RuntimeException('App must expose the authenticated operator npm file review queue route.');
+    }
     $badLicense=$service->decide($fileIds[0],json_encode([
         'action'=>'approve','reason'=>'Reviewed the package file redistribution rights.',
         'licenseId'=>'CUSTOM','licenseEvidenceUri'=>'https://opensource.org/license/mit/',
