@@ -65,6 +65,42 @@ function googleFontsAvailabilityTests(PDO $pdo): void
         $response['body']['versions'][0]['stylesheetUrl']!=='https://cdn.raasaad.ir/fonts/google/Roboto/'.$cssHash.'.css') {
         throw new RuntimeException('Google Fonts availability must expose the exact stylesheet URL only for a complete local family snapshot.');
     }
+    $stylesheetPath='/fonts/google/Roboto/'.$cssHash.'.css';
+    $stylesheet=$app->handle('GET',$stylesheetPath,$headers,'');
+    $expectedFontUrl='https://cdn.raasaad.ir/fonts/google/Roboto/v30/Roboto-Regular.woff2';
+    if($stylesheet['status']!==200||$stylesheet['headers']['Content-Type']!=='text/css; charset=utf-8'||
+        !str_contains($stylesheet['body'],"font-family: 'Roboto';")||
+        !str_contains($stylesheet['body'],"src: url('".$expectedFontUrl."') format('woff2');")||
+        !str_contains($stylesheet['body'],'unicode-range: U+0000-00FF;')||
+        !str_contains($stylesheet['headers']['Cache-Control'],'must-revalidate')) {
+        throw new RuntimeException('Google Fonts CSS2 stylesheet URL must render only verified local WOFF2 URLs with preserved face descriptors.');
+    }
+    $stylesheetHead=$app->handle('HEAD',$stylesheetPath,$headers,'');
+    if($stylesheetHead['status']!==200||$stylesheetHead['body']!==''||
+        $stylesheetHead['headers']['ETag']!==$stylesheet['headers']['ETag']) {
+        throw new RuntimeException('Google Fonts CSS2 stylesheet HEAD must return the same representation without a body.');
+    }
+    $stylesheet304=$app->handle('GET',$stylesheetPath,$headers+['If-None-Match'=>$stylesheet['headers']['ETag']],'');
+    if($stylesheet304['status']!==304) throw new RuntimeException('Google Fonts CSS2 stylesheet must support ETag revalidation.');
+    $stylesheetWrongHost=$app->handle('GET',$stylesheetPath,['Host'=>'raasaad.ir'],'');
+    if($stylesheetWrongHost['status']!==421) throw new RuntimeException('Google Fonts CSS2 stylesheet must be restricted to the CDN hostname.');
+
+    $objectPath=$objectRoot.'/'.$store->relativePathFor($object['sha256']);
+    $originalObject=file_get_contents($objectPath);
+    if(!is_string($originalObject)||file_put_contents($objectPath,str_repeat('X',strlen($fontBytes)))!==strlen($fontBytes)) {
+        throw new RuntimeException('Google Fonts test could not create a same-size object integrity mismatch.');
+    }
+    $tamperedAvailability=$app->handle('GET','/v1/cdn/fonts/google/availability',$headers,'',['family'=>'Roboto']);
+    if($tamperedAvailability['body']['versions'][0]['faces']['complete']!==false||
+        $tamperedAvailability['body']['versions'][0]['stylesheetUrl']!==null) {
+        throw new RuntimeException('Google Fonts availability must reject same-size objects with an incorrect digest.');
+    }
+    $tamperedStylesheet=$app->handle('GET',$stylesheetPath,$headers,'');
+    if($tamperedStylesheet['status']!==503) throw new RuntimeException('Google Fonts CSS must fail closed when a local font object digest is wrong.');
+    file_put_contents($objectPath,$originalObject);
+    $pdo->prepare("UPDATE resilience_cdn_artifacts SET state='available_verified' WHERE id=:id")->execute(['id'=>$artifactId]);
+    $pdo->prepare("DELETE FROM resilience_cdn_audit_events WHERE artifact_id=:id")->execute(['id'=>$artifactId]);
+
     $wrongHost=$app->handle('GET','/v1/cdn/fonts/google/availability',['Host'=>'raasaad.ir'],'',['family'=>'Roboto']);
     if($wrongHost['status']!==421) throw new RuntimeException('Google Fonts availability must reject non-CDN hosts.');
     $invalid=$app->handle('GET','/v1/cdn/fonts/google/availability',$headers,'',['family'=>'R']);
