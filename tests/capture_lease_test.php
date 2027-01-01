@@ -67,5 +67,23 @@ function captureLeaseTests(PDO $pdo, App $app, array $serviceAuth): void
         check($failed['status'] === 200, 'worker failure should be accepted for valid lease');
         check($failed['body']['status'] === ($attempt === 5 ? 'failed' : 'queued'), 'retry limit must terminate after five attempts');
     }
+    $crashPayload = json_encode([
+        'sourceId'=>$source['id'],'path'=>'/worker-crash-test',
+        'idempotencyKey'=>'worker-lease-test-key-0003',
+    ],JSON_THROW_ON_ERROR);
+    $crashCreated = $app->handle('POST','/v1/captures',$serviceAuth,$crashPayload);
+    $crashId = $crashCreated['body']['id'];
+    for ($attempt=1; $attempt<=5; $attempt++) {
+        $crashedLease = $app->handle('POST','/v1/worker/captures/claim',$workerAuth,'{}');
+        check($crashedLease['status'] === 200 && $crashedLease['body']['id'] === $crashId, 'crashed lease should be reclaimed until attempt ceiling');
+        $pdo->prepare("UPDATE resilience_captures SET lease_expires_at = '2000-01-01T00:00:00Z' WHERE id = ?")->execute([$crashId]);
+    }
+    $afterExhaustion = $app->handle('POST','/v1/worker/captures/claim',$workerAuth,'{}');
+    check($afterExhaustion['status'] === 204, 'exhausted expired lease must not be reissued');
+    $crashState = $pdo->prepare('SELECT status, last_error_code FROM resilience_captures WHERE id = ?');
+    $crashState->execute([$crashId]);
+    $terminal = $crashState->fetch();
+    check($terminal['status'] === 'failed' && $terminal['last_error_code'] === 'lease_expired_max_attempts', 'expired job at retry ceiling must be terminalized');
+
     $putenvResult = putenv('RESILIENCE_WORKER_TOKEN');
 }
