@@ -35,6 +35,17 @@ final class CdnArtifactIngestionQueueService
         $now = gmdate('c');
         $this->db->prepare(
             "UPDATE resilience_cdn_ingestion_jobs
+             SET status='cancelled',lease_until=NULL,lease_token=NULL,lease_owner=NULL,
+                 last_error_code='artifact_no_longer_eligible',updated_at=:updated
+             WHERE status='processing' AND lease_until<=:now AND EXISTS (
+                 SELECT 1 FROM resilience_cdn_artifacts a
+                 WHERE a.id=resilience_cdn_ingestion_jobs.artifact_id
+                   AND (a.state!='eligible_pending_ingestion' OR a.redistribution_status!='approved')
+             )"
+        )->execute(['updated'=>$now,'now'=>$now]);
+
+        $this->db->prepare(
+            "UPDATE resilience_cdn_ingestion_jobs
              SET status='failed',lease_until=NULL,lease_token=NULL,lease_owner=NULL,
                  last_error_code='lease_expired_max_attempts',updated_at=:updated
              WHERE status='processing' AND lease_until<=:now AND attempts>=:max_attempts"
