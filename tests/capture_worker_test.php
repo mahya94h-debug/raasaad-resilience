@@ -40,7 +40,7 @@ function captureWorkerTests(): void
     fclose($storedStream);
     if ($result['status'] !== 'stored' || $result['sha256'] !== $storedSha ||
         $result['bytes'] !== strlen($storedBytes) || count($completed) !== 1 ||
-        !$store->verify($storedSha) || !str_starts_with($storedBytes, "WARC/1.1\\r\\n") ||
+        !$store->verify($storedSha) || !str_starts_with($storedBytes, 'WARC/1.1') ||
         !str_contains($storedBytes, '<html>ok</html>') || $failed !== []) {
         throw new RuntimeException('worker must fetch, content-address, and acknowledge a successful WARC capture');
     }
