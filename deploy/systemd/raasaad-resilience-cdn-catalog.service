@@ -31,7 +31,6 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 SystemCallArchitectures=native
 CapabilityBoundingSet=
 AmbientCapabilities=
-ReadWritePaths=/var/lib/raasaad-resilience
 MemoryMax=256M
 TasksMax=16
 CPUQuota=25%
