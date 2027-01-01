@@ -39,7 +39,7 @@ final class NpmPackageFileExtractionService
         if(!is_dir($this->quarantineRoot) && !mkdir($this->quarantineRoot,0700,true) && !is_dir($this->quarantineRoot)) {
             throw new RuntimeException('npm extraction quarantine directory cannot be created.');
         }
-        if(is_link($this->quarantineRoot) || !is_writable($this->quarantineRoot)) {
+        if(is_link($this->quarantineRoot) || !is_writable($this->quarantineRoot) || realpath($this->quarantineRoot)===false) {
             throw new RuntimeException('npm extraction quarantine directory is unsafe or not writable.');
         }
     }
@@ -49,12 +49,14 @@ final class NpmPackageFileExtractionService
     {
         if(!preg_match('/^[0-9a-f-]{36}$/iD',$artifactId)) throw new RuntimeException('Invalid npm tarball artifact identifier.');
         $lockPath=$this->quarantineRoot.DIRECTORY_SEPARATOR.$artifactId.'.extract.lock';
+        if(is_link($lockPath)) throw new RuntimeException('npm extraction lock path must not be a symlink.');
         $lock=@fopen($lockPath,'c');
         if($lock===false) throw new RuntimeException('Cannot open npm extraction lock.');
         @chmod($lockPath,0600);
         if(!flock($lock,LOCK_EX|LOCK_NB)) {fclose($lock);throw new RuntimeException('npm package extraction is already running.');}
 
         $quotaLockPath=$this->quarantineRoot.DIRECTORY_SEPARATOR.'npm-extraction-quota.lock';
+        if(is_link($quotaLockPath)) {flock($lock,LOCK_UN);fclose($lock);throw new RuntimeException('npm extraction quota lock path must not be a symlink.');}
         $quotaLock=@fopen($quotaLockPath,'c');
         if($quotaLock===false) {flock($lock,LOCK_UN);fclose($lock);throw new RuntimeException('Cannot open npm extraction quota lock.');}
         @chmod($quotaLockPath,0600);
