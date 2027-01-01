@@ -1,6 +1,6 @@
 # RaaSaaD CDN — developer guide
 
-Status: cdnjs delivery and npm-compatible read-only registry routes are implemented in the repository. They are not production-live until DNS, TLS, Nginx routing, artifact availability, capacity and outage tests are completed.
+Status: cdnjs and jsDelivr npm static-asset delivery plus npm-compatible read-only registry routes are implemented in the repository. They are not production-live until DNS, TLS, Nginx routing, artifact availability, capacity and outage tests are completed.
 
 ## Why use the RaaSaaD mirror?
 
@@ -55,14 +55,14 @@ A mirror cannot automatically replace external URLs already embedded in other we
 
 ## Current implementation status
 
-The cdnjs URL route is implemented in the control plane for the dedicated host `cdn.raasaad.ir`: `/cdnjs/<library>/<exact-version>/<file>`. It only serves entries in `available_verified` with approved redistribution rights and a matching content-addressed object key. Responses include ETag, bounded cache lifetime, CORS, cross-origin resource policy and `nosniff`. The body is handed to Nginx through an internal-only `X-Accel-Redirect`; the object directory must never be directly web-accessible.
+The cdnjs URL route is implemented in the control plane for the dedicated host `cdn.raasaad.ir`: `/cdnjs/<library>/<exact-version>/<file>`. The jsDelivr npm asset route is `/jsdelivr/npm/<encoded-package>@<exact-version>/<file>`, including scoped package support. Both serve only entries in `available_verified` with approved redistribution rights, an enabled provider and a matching content-addressed object key. Responses include ETag, bounded cache lifetime, CORS, cross-origin resource policy and `nosniff`. The body is handed to Nginx through an internal-only `X-Accel-Redirect`; the object directory must never be directly web-accessible.
 
-This is code in the repository, not a live service. DNS, TLS, a dedicated CDN virtual host, the Nginx internal-location include, object-store path alignment, load/range tests and production approval are still required. The npm-compatible read-only registry surface is now implemented in code at `https://cdn.raasaad.ir/npm/`: abbreviated packuments and exact tarballs are served only for locally stored, rights-approved, verified versions. Configure npm with `registry=https://cdn.raasaad.ir/npm/`; existing lockfiles still require a deliberate, reviewed `resolved` URL migration. See [npm local registry guide](NPM-LOCAL-REGISTRY.md).
+This is code in the repository, not a live service. DNS, TLS, a dedicated CDN virtual host, the Nginx internal-location include, object-store path alignment, load/range tests and production approval are still required. The npm-compatible read-only registry surface is implemented in code at `https://cdn.raasaad.ir/npm/`: abbreviated packuments and exact tarballs are served only for locally stored, rights-approved, verified versions. Configure npm with `registry=https://cdn.raasaad.ir/npm/`; use the [privacy-preserving lockfile migration tool](NPM-LOCKFILE-MIGRATION.md) to check exact local coverage and create a reviewed lockfile copy.
 
 
 ## Live portal and catalog API
 
-The planned developer portal path is `https://cdn.raasaad.ir/guide/`. The initial read API is `GET /v1/cdn/search?q=<term>&provider=cdnjs&limit=50` and `GET /v1/cdn/status`. Search results contain only artifacts marked `available_verified` with approved redistribution rights. The status endpoint reports measured counts and bytes; it intentionally returns no coverage percentage until a denominator from observed site dependencies is available.
+The planned developer portal path is `https://cdn.raasaad.ir/guide/`. The read API is `GET /v1/cdn/search?q=<term>&provider=<cdnjs|jsdelivr|npm>&limit=50`, `GET /v1/cdn/status` and `POST /v1/cdn/npm/availability`. Search results contain only artifacts marked `available_verified` with approved redistribution rights and enabled providers. Provider-specific URLs are generated for cdnjs, jsDelivr npm files and npm tarballs. The status endpoint reports measured counts and bytes; it intentionally returns no coverage percentage until a denominator from observed site dependencies is available.
 
 The portal and API are committed to the repository but are not public until the CDN DNS, TLS and virtual host are provisioned and the deployment is explicitly approved.
 
