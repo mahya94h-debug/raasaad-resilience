@@ -122,6 +122,25 @@ final class ContentAddressedFilesystemStore
     }
 
     /** @return resource */
+        public function isPresent(string $sha256,int $expectedBytes): bool
+    {
+        if (!preg_match('/^[a-f0-9]{64}$/D',$sha256) || $expectedBytes<1) {
+            return false;
+        }
+        $shard=$this->root.DIRECTORY_SEPARATOR.substr($sha256,0,2);
+        $path=$shard.DIRECTORY_SEPARATOR.$sha256;
+        return is_dir($shard) && !is_link($shard) && is_file($path) && !is_link($path) &&
+            filesize($path)===$expectedBytes;
+    }
+
+    public function relativePathFor(string $sha256): string
+    {
+        if (!preg_match('/^[a-f0-9]{64}$/D',$sha256)) {
+            throw new RuntimeException('Invalid object digest.');
+        }
+        return substr($sha256,0,2).'/'.$sha256;
+    }
+
     public function open(string $sha256)
     {
         $path = $this->pathFor($sha256);
