@@ -22,7 +22,7 @@ Returns metadata only when the exact immutable coordinate exists. The response i
 
 `GET /v1/cdn/status`
 
-Returns timestamped aggregate counts for available assets from enabled providers, separately reports verified assets stored under disabled providers, and reports provider enablement. Coverage remains null until an observed-dependency denominator and measurement window exist. It must not leak customer domain names or per-tenant dependency inventories.
+Returns timestamped aggregate counts for available assets from enabled providers, separately reports verified assets stored under disabled providers, and reports provider enablement. Coverage remains null until an observed-dependency denominator and measurement window exist. It must not leak customer domain names or per-tenant dependency inventories. The response separates availableVerified/storedBytes from inactiveAvailableVerified/inactiveStoredBytes so a disabled provider is never represented as publicly available.
 
 ## Artifact delivery
 
