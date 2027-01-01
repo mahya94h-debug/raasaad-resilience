@@ -101,7 +101,7 @@ class ArchiveContractTests(unittest.TestCase):
         base = ROOT / 'deploy' / 'systemd'
         worker = (base / 'raasaad-resilience-worker.service').read_text(encoding='utf-8')
         operator = (base / 'raasaad-resilience-robots.service').read_text(encoding='utf-8')
-        audit = (base / 'deploy' / 'systemd' / 'raasaad-resilience-audit.service').read_text(encoding='utf-8') if False else (base / 'raasaad-resilience-audit.service').read_text(encoding='utf-8')
+        audit = (base / 'raasaad-resilience-audit.service').read_text(encoding='utf-8')
         for unit in (worker, operator, audit):
             self.assertIn('NoNewPrivileges=yes', unit)
             self.assertIn('ProtectSystem=strict', unit)
@@ -116,6 +116,7 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertIn('RestrictAddressFamilies=AF_UNIX', audit)
         self.assertNotIn('AF_INET', audit)
         self.assertNotIn('ReadWritePaths=', audit)
+        self.assertIn('ReadOnlyPaths=/var/lib/raasaad-resilience/objects', audit)
 
     def test_runtime_secrets_are_examples_only_and_separated(self):
         worker = (ROOT / 'deploy/env/worker.env.example').read_text(encoding='utf-8')
