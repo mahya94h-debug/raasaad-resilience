@@ -21,7 +21,13 @@ The Google Fonts Developer API can enumerate and sort the full family catalog, b
 
 CSS2 responses do not prove redistribution rights. Google Fonts families can carry different licenses; each family and its included notices must be reviewed against the canonical Google Fonts metadata/repository evidence before binary ingestion. A public stylesheet URL is not permission to mirror its files.
 
-The current connector only discovers CSS metadata. No WOFF2 bytes are downloaded, no license is auto-approved, no file is placed in the public CDN catalog and no origin fallback is created. Future font ingestion must use the exact gstatic URL, verify the downloaded bytes and MIME/magic, scan in quarantine, preserve attribution/license notices, and serve only after operator approval and private content-addressed storage.
+The connector is now connected to a durable family snapshot and rights-pending asset-candidate service. An operator can explicitly discover a family after enabling the Google Fonts provider:
+
+```sh
+php bin/discover-google-fonts-once.php --family='Roboto' --weights=400,700 --italic=0 --display=swap
+```
+
+Apply migration 021 first. The command records CSS metadata and creates version-pinned WOFF2 candidates with redistribution status pending. No WOFF2 bytes are downloaded, no license is auto-approved, no file is placed in the public CDN catalog and no origin fallback is created. The provider remains disabled by default. Future font ingestion must use the exact gstatic URL, verify the downloaded bytes and MIME/magic, scan in quarantine, preserve attribution/license notices, and serve only after operator approval and private content-addressed storage.
 
 ## References
 
