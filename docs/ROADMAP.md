@@ -44,7 +44,8 @@ The checklist below reflects the code currently in `main`. A merged implementati
 - [ ] Sandboxed PDF text extraction and OCR with CPU, memory, wall-clock and output ceilings.
 - [ ] Language identification, durable index worker, OpenSearch mappings/retries/reconciliation and rights-aware public search.
 - [ ] Language detection, provenance/license display and takedown workflow.
-- [ ] Public search integration for eligible materials.
+- [x] Transactional text-index outbox with leased worker, retry ceiling, stale-lease protection and strict-TLS OpenSearch bulk writer.
+- [ ] PDF/OCR extraction, robust language identification, OpenSearch reconciliation and rights-aware reader search.
 
 ## P3 — Website backup and full recovery
 
