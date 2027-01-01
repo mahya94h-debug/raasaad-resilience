@@ -1208,6 +1208,44 @@
           }
         }
       }
+    },
+    "/v1/cdn/fonts/google/availability": {
+      "get": {
+        "operationId": "getGoogleFontsFamilyAvailability",
+        "tags": [
+          "CDN catalog"
+        ],
+        "parameters": [
+          {
+            "name": "family",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 160,
+              "pattern": "^[\\\\p{L}\\\\p{N}][\\\\p{L}\\\\p{N} ._-]{1,159}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest Google Fonts CSS2 snapshots and exact local face availability; stylesheetUrl is present only when every face is verified and stored locally."
+          },
+          "404": {
+            "description": "Family is unknown or Google Fonts provider is disabled."
+          },
+          "421": {
+            "description": "CDN hostname required."
+          },
+          "422": {
+            "description": "Invalid family query."
+          },
+          "503": {
+            "description": "Local object store or font metadata is unavailable."
+          }
+        }
+      }
     }
   },
   "components": {
