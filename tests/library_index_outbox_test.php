@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Raasaad\Resilience\ContentAddressedFilesystemStore;
 use Raasaad\Resilience\LibraryIndexOutboxWorker;
+use Raasaad\Resilience\LibraryIndexPurgeWorker;
 
 function libraryIndexOutboxTests(PDO $pdo): void
 {
@@ -79,7 +80,7 @@ function libraryIndexOutboxTests(PDO $pdo): void
     $pdo->prepare("INSERT INTO resilience_library_index_purge_outbox (id,item_id,document_id,status,attempts,available_at,created_at,updated_at) VALUES (:id,:item,:document,'pending',0,'2000-01-01T00:00:00+00:00',:now,:now)")
         ->execute(['id'=>$purgeId,'item'=>$item,'document'=>$success['document_id'],'now'=>$now]);
     $deleted=[];
-    $purger=new \\Raasaad\\Resilience\\LibraryIndexPurgeWorker($pdo,static function(string $documentId) use (&$deleted): void {$deleted[]=$documentId;},30,3);
+    $purger=new LibraryIndexPurgeWorker($pdo,static function(string $documentId) use (&$deleted): void {$deleted[]=$documentId;},30,3);
     $pdo->prepare("UPDATE resilience_library_items SET status='rejected' WHERE id=:id")->execute(['id'=>$item]);
     $purged=$purger->runOnce('test-library-purger',10);
     $purgeState=$pdo->prepare('SELECT status FROM resilience_library_index_purge_outbox WHERE id=:id');$purgeState->execute(['id'=>$purgeId]);
