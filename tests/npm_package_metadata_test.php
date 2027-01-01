@@ -52,7 +52,7 @@ function npmPackageMetadataTests(PDO $pdo): void
     check($rejected,'npm metadata must reject non-registry tarball URLs');
 
     $pdo->exec("UPDATE resilience_cdn_providers SET enabled=0 WHERE provider_id='npm'");
-    $disabled=$service = new NpmPackageMetadataSyncService($pdo,$connector);
+    $service = new NpmPackageMetadataSyncService($pdo,$connector);
     $result=$service->syncBatch(2);
     check($result['status']==='disabled' && count($calls)===1,'disabled npm provider must not fetch package metadata');
 
