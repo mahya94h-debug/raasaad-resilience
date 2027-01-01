@@ -11,6 +11,7 @@ final class CdnjsCatalogConnector
 {
     private const API_HOST = 'api.cdnjs.com';
     private const MAX_RESPONSE_BYTES = 2097152;
+    private const MAX_CATALOG_RESPONSE_BYTES = 10485760;
 
     public function __construct(private SafeHttpFetcher $fetcher) {}
 
@@ -19,7 +20,7 @@ final class CdnjsCatalogConnector
     {
         // The official endpoint documents a complete browse response, not offset pagination.
         // Fetch one bounded catalog snapshot and checkpoint our deterministic local traversal.
-        $data = $this->fetchJson('/libraries?fields=name', self::MAX_RESPONSE_BYTES);
+        $data = $this->fetchJson('/libraries?fields=name', self::MAX_CATALOG_RESPONSE_BYTES);
         if (!isset($data['results']) || !is_array($data['results']) || !array_is_list($data['results'])) {
             throw new RuntimeException('cdnjs catalog response has an invalid results collection.');
         }
