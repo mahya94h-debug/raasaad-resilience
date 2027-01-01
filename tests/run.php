@@ -214,6 +214,9 @@ safeHttpStreamFetcherTests();
 require __DIR__ . '/cdn_artifact_review_test.php';
 cdnArtifactReviewTests($pdo, $app);
 
+require __DIR__ . '/google_fonts_approval_test.php';
+googleFontsApprovalQueueTests($pdo, $app);
+
 require __DIR__ . '/cdn_artifact_ingestion_queue_test.php';
 cdnArtifactIngestionQueueTests($pdo);
 
