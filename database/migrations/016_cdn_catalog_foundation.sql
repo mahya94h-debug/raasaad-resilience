@@ -89,3 +89,13 @@ CREATE TABLE IF NOT EXISTS resilience_cdn_audit_events (
 );
 CREATE INDEX IF NOT EXISTS resilience_cdn_audit_artifact_idx
     ON resilience_cdn_audit_events(artifact_id, created_at);
+
+INSERT OR IGNORE INTO resilience_cdn_providers
+    (provider_id, display_name, adapter_version, enabled, policy_revision, created_at, updated_at)
+VALUES
+    ('cdnjs','cdnjs','1',0,'initial-review-required',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+    ('npm','npm Registry','1',0,'initial-review-required',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+    ('jsdelivr','jsDelivr','1',0,'initial-review-required',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+    ('unpkg','unpkg','1',0,'initial-review-required',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+    ('google-fonts','Google Fonts','1',0,'initial-review-required',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+    ('github-releases','GitHub Releases','1',0,'initial-review-required',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
