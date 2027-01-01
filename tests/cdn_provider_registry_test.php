@@ -18,6 +18,7 @@ function cdnProviderRegistryTests(PDO $pdo): void
     check(!$registry->allowsSourceUri('cdnjs', 'https://user@cdnjs.cloudflare.com/asset.js'), 'userinfo in source URLs must be rejected');
     check(!$registry->allowsSourceUri('cdnjs', 'https://cdnjs.cloudflare.com:8443/asset.js'), 'nonstandard ports must be rejected');
     check(!$registry->allowsSourceUri('cdnjs', 'https://cdnjs.cloudflare.com/asset.js?redirect=https://evil.example'), 'query strings must be rejected in canonical source URLs');
+    check(!$registry->allowsSourceUri('cdnjs', 'https://cdnjs.cloudflare.com/%2e%2e/private.js'), 'encoded traversal paths must be rejected');
     check(!$registry->allowsSourceUri('unknown', 'https://cdnjs.cloudflare.com/asset.js'), 'unknown providers must fail closed');
     $unknownRejected = false;
     try {
@@ -26,6 +27,11 @@ function cdnProviderRegistryTests(PDO $pdo): void
         $unknownRejected = true;
     }
     check($unknownRejected, 'unknown provider lookup must throw');
+
+    $seeded = $pdo->query('SELECT COUNT(*) FROM resilience_cdn_providers')->fetchColumn();
+    check((int) $seeded === 6, 'provider seeds must exist but remain disabled pending rights and policy review');
+    $enabled = $pdo->query('SELECT COUNT(*) FROM resilience_cdn_providers WHERE enabled = 1')->fetchColumn();
+    check((int) $enabled === 0, 'no upstream provider may be enabled by default');
 
     foreach (['resilience_cdn_providers','resilience_cdn_artifacts','resilience_cdn_provider_sync_state','resilience_cdn_ingestion_jobs','resilience_cdn_audit_events'] as $table) {
         $pdo->query('SELECT 1 FROM ' . $table . ' LIMIT 1');
