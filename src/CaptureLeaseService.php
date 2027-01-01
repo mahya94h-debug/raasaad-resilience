@@ -174,7 +174,7 @@ final class CaptureLeaseService
     {
         try {
             $data = json_decode($raw, false, 8, JSON_THROW_ON_ERROR);
-            return $data instanceof \\stdClass ? (array) $data : null;
+            return $data instanceof \stdClass ? (array) $data : null;
         } catch (\JsonException) {
             return null;
         }
