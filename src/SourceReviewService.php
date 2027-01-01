@@ -11,8 +11,11 @@ final class SourceReviewService
     public function __construct(private PDO $db) {}
 
     /** @return array{status:int,body:array<string,mixed>} */
-    public function queue(): array
+    public function queue(array $headers): array
     {
+        if (!$this->authorized($headers)) {
+            return ['status'=>401, 'body'=>['error'=>'operator_unauthorized']];
+        }
         $stmt = $this->db->query(
             "SELECT id, host, tenant_id AS tenantId, rights_basis AS rightsBasis,
                     policy_version AS policyVersion, robots_required AS robotsRequired,
