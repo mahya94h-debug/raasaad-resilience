@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Raasaad\\Resilience;
+namespace Raasaad\Resilience;
 
 use PDO;
 use PDOException;
@@ -89,7 +89,7 @@ final class LibraryCatalogService
         $doi = isset($data['doi']) ? trim((string) $data['doi']) : null;
         if (($isbn10 !== null && !$this->validIsbn10($isbn10)) ||
             ($isbn13 !== null && !$this->validIsbn13($isbn13)) ||
-            ($doi !== null && (strlen($doi) > 255 || !preg_match('~^10\\.\\d{4,9}/[^\\s]+$~iD', $doi)))) {
+            ($doi !== null && (strlen($doi) > 255 || !preg_match('~^10\.\d{4,9}/[^\s]+$~iD', $doi)))) {
             return $this->response(422, ['error'=>'invalid_identifier']);
         }
         if ($isbn10 === '' || $isbn13 === '' || $doi === '') {
@@ -300,7 +300,7 @@ final class LibraryCatalogService
 
     private function validHttpsUrl(string $url): bool
     {
-        if ($url === '' || strlen($url) > 2048 || preg_match('/[\\x00-\\x20\\x7f]/', $url)) {
+        if ($url === '' || strlen($url) > 2048 || preg_match('/[\x00-\x20\x7f]/', $url)) {
             return false;
         }
         $parts = parse_url($url);
@@ -316,7 +316,7 @@ final class LibraryCatalogService
             return null;
         }
         if (!is_string($data[$key]) || strlen($data[$key]) > $max ||
-            preg_match('/[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/', $data[$key])) {
+            preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $data[$key])) {
             return false;
         }
         $value = trim($data[$key]);
@@ -331,7 +331,7 @@ final class LibraryCatalogService
         $result = [];
         foreach ($value as $item) {
             if (!is_string($item) || trim($item) === '' || strlen($item) > $maxLength ||
-                preg_match('/[\\x00-\\x1F\\x7F]/', $item)) {
+                preg_match('/[\x00-\x1F\x7F]/', $item)) {
                 return null;
             }
             $normalized = trim($item);
@@ -372,7 +372,7 @@ final class LibraryCatalogService
         try {
             $data = json_decode($raw, true, 16, JSON_THROW_ON_ERROR);
             return is_array($data) && !array_is_list($data) ? $data : null;
-        } catch (\\JsonException) {
+        } catch (\JsonException) {
             return null;
         }
     }
@@ -382,7 +382,7 @@ final class LibraryCatalogService
         $expected = getenv('RESILIENCE_OPERATOR_TOKEN') ?: '';
         $authorization = $headers['authorization'] ?? $headers['Authorization'] ?? '';
         if (strlen($expected) < 32 ||
-            !preg_match('/^Bearer ([A-Za-z0-9._~+\\/-]{32,512})$/D', $authorization, $match)) {
+            !preg_match('/^Bearer ([A-Za-z0-9._~+\/-]{32,512})$/D', $authorization, $match)) {
             return false;
         }
         $service = getenv('RESILIENCE_SERVICE_TOKEN') ?: '';
