@@ -1,0 +1,331 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Raasaad\Resilience;
+
+use PDO;
+use RuntimeException;
+
+final class NpmRegistryReadService
+{
+    private const CDN_HOST = 'cdn.raasaad.ir';
+    private const MAX_PACKUMENT_BYTES = 10485760;
+
+    public function __construct(private PDO $db, private ContentAddressedFilesystemStore $store)
+    {
+        $this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $this->db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    }
+
+    /** @return array<string,mixed> */
+    public function package(string $encodedName, string $method, array $headers): array
+    {
+        if (!$this->validHost($headers)) {
+            return $this->json(421, ['error'=>'registry_host_required']);
+        }
+        if (!in_array($method, ['GET','HEAD'], true)) {
+            return $this->json(405, ['error'=>'method_not_allowed'], ['Allow'=>'GET, HEAD']);
+        }
+        $name = rawurldecode($encodedName);
+        if (!$this->validPackageName($name)) {
+            return $this->json(404, ['error'=>'not_found']);
+        }
+        if (!$this->providerEnabled()) {
+            return $this->json(503, ['error'=>'npm_mirror_disabled']);
+        }
+
+        $metadataQuery = $this->db->prepare(
+            "SELECT m.metadata_json,m.payload_sha256
+             FROM resilience_npm_package_metadata m
+             JOIN resilience_npm_change_queue q ON q.package_name=m.package_name
+             WHERE m.package_name=:name AND q.is_deleted=0 AND q.status='metadata_fetched'
+             LIMIT 1"
+        );
+        $metadataQuery->execute(['name'=>$name]);
+        $stored = $metadataQuery->fetch();
+        if (!$stored || !is_string($stored['metadata_json']) ||
+            !hash_equals((string)$stored['payload_sha256'], hash('sha256', (string)$stored['metadata_json']))) {
+            return $this->json(404, ['error'=>'package_not_available_locally']);
+        }
+
+        try {
+            $metadata = json_decode((string)$stored['metadata_json'], true, 64, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return $this->json(503, ['error'=>'package_metadata_corrupt']);
+        }
+        if (!is_array($metadata) || ($metadata['name'] ?? null) !== $name ||
+            !is_array($metadata['versions'] ?? null)) {
+            return $this->json(503, ['error'=>'package_metadata_invalid']);
+        }
+
+        [$namespace, $packageName] = $this->coordinate($name);
+        $artifactsQuery = $this->db->prepare(
+            "SELECT id,version,sha256,object_key,byte_size,sri_sha256,sri_sha384,sri_sha512,verified_at
+             FROM resilience_cdn_artifacts
+             WHERE provider_id='npm' AND namespace=:namespace AND package_name=:package
+               AND state='available_verified' AND redistribution_status='approved'
+             ORDER BY version ASC"
+        );
+        $artifactsQuery->execute(['namespace'=>$namespace,'package'=>$packageName]);
+        $available = [];
+        foreach ($artifactsQuery->fetchAll() as $artifact) {
+            $version = (string)$artifact['version'];
+            $digest = (string)$artifact['sha256'];
+            $bytes = (int)$artifact['byte_size'];
+            if (!$this->validVersion($version) || !preg_match('/^[a-f0-9]{64}$/D', $digest) ||
+                !hash_equals($digest, (string)$artifact['object_key']) || $bytes < 1 ||
+                !$this->hasStrongIntegrity($artifact)) {
+                continue;
+            }
+            if (!$this->store->isPresent($digest, $bytes)) {
+                $this->quarantineMissingObject($artifact);
+                continue;
+            }
+            $available[$version] = $artifact;
+        }
+
+        $sourceVersions = $metadata['versions'];
+        $versions = [];
+        foreach ($sourceVersions as $version => $manifest) {
+            if (!is_string($version) || !isset($available[$version]) || !is_array($manifest) ||
+                ($manifest['name'] ?? null) !== $name || ($manifest['version'] ?? null) !== $version) {
+                continue;
+            }
+            $artifact = $available[$version];
+            $dist = $manifest['dist'] ?? [];
+            if (!is_array($dist)) {
+                continue;
+            }
+            $dist['tarball'] = $this->tarballUrl($name, $version);
+            $dist['integrity'] = $this->integrity($artifact);
+            unset($dist['shasum']);
+            $manifest['dist'] = $dist;
+            $versions[$version] = $manifest;
+        }
+        if ($versions === []) {
+            return $this->json(404, ['error'=>'package_not_available_locally']);
+        }
+
+        $metadata['versions'] = $versions;
+        $tags = is_array($metadata['dist-tags'] ?? null) ? $metadata['dist-tags'] : [];
+        foreach ($tags as $tag => $version) {
+            if (!is_string($version) || !isset($versions[$version])) {
+                unset($tags[$tag]);
+            }
+        }
+        if (!isset($tags['latest'])) {
+            $versionNames = array_keys($versions);
+            usort($versionNames, static fn(string $a, string $b): int => version_compare($b, $a));
+            $tags['latest'] = $versionNames[0];
+        }
+        $metadata['dist-tags'] = $tags;
+
+        $body = json_encode($metadata, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (strlen($body) > self::MAX_PACKUMENT_BYTES) {
+            return $this->json(503, ['error'=>'local_packument_exceeds_limit']);
+        }
+        $etag = '"' . hash('sha256', $body) . '"';
+        $responseHeaders = [
+            'Content-Type'=>'application/vnd.npm.install-v1+json; charset=utf-8',
+            'Content-Length'=>(string)strlen($body),
+            'ETag'=>$etag,
+            'Cache-Control'=>'public, max-age=60',
+            'Vary'=>'Accept',
+            'X-Content-Type-Options'=>'nosniff',
+            'Referrer-Policy'=>'no-referrer',
+        ];
+        if ($this->etagMatches($this->header($headers, 'if-none-match'), $etag)) {
+            unset($responseHeaders['Content-Length']);
+            return ['status'=>304,'headers'=>$responseHeaders,'body'=>''];
+        }
+        return ['status'=>200,'headers'=>$responseHeaders,'body'=>$method === 'HEAD' ? '' : $body];
+    }
+
+    /** @return array<string,mixed> */
+    public function tarball(string $encodedName, string $encodedVersion, string $method, array $headers): array
+    {
+        if (!$this->validHost($headers)) {
+            return $this->json(421, ['error'=>'registry_host_required']);
+        }
+        if (!in_array($method, ['GET','HEAD'], true)) {
+            return $this->json(405, ['error'=>'method_not_allowed'], ['Allow'=>'GET, HEAD']);
+        }
+        $name = rawurldecode($encodedName);
+        $version = rawurldecode($encodedVersion);
+        if (!$this->validPackageName($name) || !$this->validVersion($version)) {
+            return $this->json(404, ['error'=>'not_found']);
+        }
+        if (!$this->providerEnabled()) {
+            return $this->json(503, ['error'=>'npm_mirror_disabled']);
+        }
+        [$namespace, $packageName] = $this->coordinate($name);
+        $stmt = $this->db->prepare(
+            "SELECT id,sha256,object_key,byte_size,verified_at
+             FROM resilience_cdn_artifacts
+             WHERE provider_id='npm' AND namespace=:namespace AND package_name=:package
+               AND version=:version AND path='package.tgz'
+               AND state='available_verified' AND redistribution_status='approved'
+             LIMIT 1"
+        );
+        $stmt->execute(['namespace'=>$namespace,'package'=>$packageName,'version'=>$version]);
+        $artifact = $stmt->fetch();
+        if (!$artifact) {
+            return $this->json(404, ['error'=>'tarball_not_available_locally']);
+        }
+        $digest = (string)$artifact['sha256'];
+        $bytes = (int)$artifact['byte_size'];
+        if (!preg_match('/^[a-f0-9]{64}$/D', $digest) || !hash_equals($digest, (string)$artifact['object_key']) ||
+            $bytes < 1 || !$this->store->isPresent($digest, $bytes)) {
+            $this->quarantineMissingObject($artifact);
+            return $this->json(503, ['error'=>'tarball_temporarily_unavailable']);
+        }
+        $etag = '"' . $digest . '"';
+        $responseHeaders = [
+            'Content-Type'=>'application/octet-stream',
+            'Content-Length'=>(string)$bytes,
+            'ETag'=>$etag,
+            'Cache-Control'=>'public, max-age=31536000, immutable',
+            'Accept-Ranges'=>'bytes',
+            'Content-Disposition'=>'attachment',
+            'X-Content-Type-Options'=>'nosniff',
+            'Referrer-Policy'=>'no-referrer',
+        ];
+        $verified = strtotime((string)$artifact['verified_at']);
+        if ($verified !== false) {
+            $responseHeaders['Last-Modified'] = gmdate('D, d M Y H:i:s', $verified) . ' GMT';
+        }
+        if ($this->etagMatches($this->header($headers, 'if-none-match'), $etag)) {
+            unset($responseHeaders['Content-Length']);
+            return ['status'=>304,'headers'=>$responseHeaders,'body'=>''];
+        }
+        return [
+            'status'=>200,
+            'headers'=>$responseHeaders,
+            'internalRedirect'=>'/_cdn_objects/' . $this->store->relativePathFor($digest),
+            'body'=>'',
+        ];
+    }
+
+    private function providerEnabled(): bool
+    {
+        $stmt = $this->db->query("SELECT enabled FROM resilience_cdn_providers WHERE provider_id='npm'");
+        return (int)$stmt->fetchColumn() === 1;
+    }
+
+    private function validHost(array $headers): bool
+    {
+        $host = strtolower(trim(explode(':', $this->header($headers, 'host'), 2)[0]));
+        return $host === self::CDN_HOST;
+    }
+
+    private function validPackageName(string $name): bool
+    {
+        if ($name === '' || strlen($name) > 214 || preg_match('/[\\x00-\\x20\\x7F]/', $name)) {
+            return false;
+        }
+        $segment = '[a-z0-9][a-z0-9._~-]*';
+        return (bool)(preg_match('#^' . $segment . '$#D', $name) ||
+            preg_match('#^@[a-z0-9][a-z0-9._~-]*/' . $segment . '$#D', $name));
+    }
+
+    private function validVersion(string $version): bool
+    {
+        return strlen($version) <= 160 && (bool)preg_match(
+            '#^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$#D',
+            $version
+        );
+    }
+
+    /** @return array{string,string} */
+    private function coordinate(string $name): array
+    {
+        if (str_starts_with($name, '@')) {
+            [$scope, $package] = explode('/', $name, 2);
+            return [$scope, $package];
+        }
+        return ['', $name];
+    }
+
+    private function hasStrongIntegrity(array $artifact): bool
+    {
+        foreach (['sri_sha256','sri_sha384','sri_sha512'] as $field) {
+            if (is_string($artifact[$field] ?? null) && preg_match('/^sha(256|384|512)-[A-Za-z0-9+\\/]+={0,2}$/D', $artifact[$field])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function integrity(array $artifact): string
+    {
+        $values = [];
+        foreach (['sri_sha512','sri_sha384','sri_sha256'] as $field) {
+            if (is_string($artifact[$field] ?? null) && $artifact[$field] !== '') {
+                $values[] = $artifact[$field];
+            }
+        }
+        return implode(' ', $values);
+    }
+
+    private function tarballUrl(string $name, string $version): string
+    {
+        return 'https://' . self::CDN_HOST . '/npm/' . rawurlencode($name) . '/-/' . rawurlencode($version) . '.tgz';
+    }
+
+    private function etagMatches(string $header, string $etag): bool
+    {
+        foreach (explode(',', $header) as $candidate) {
+            $candidate = trim($candidate);
+            if ($candidate === '*' || preg_replace('/^W\\//', '', $candidate) === $etag) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function header(array $headers, string $name): string
+    {
+        foreach ($headers as $key => $value) {
+            if (strtolower((string)$key) === strtolower($name) && is_string($value)) {
+                return $value;
+            }
+        }
+        return '';
+    }
+
+    private function quarantineMissingObject(array $artifact): void
+    {
+        $now = gmdate('c');
+        $this->db->beginTransaction();
+        try {
+            $update = $this->db->prepare(
+                "UPDATE resilience_cdn_artifacts SET state='quarantined',updated_at=:updated
+                 WHERE id=:id AND provider_id='npm' AND state='available_verified'
+                   AND redistribution_status='approved'"
+            );
+            $update->execute(['updated'=>$now,'id'=>$artifact['id']]);
+            if ($update->rowCount() === 1) {
+                $policy = $this->db->query("SELECT policy_revision FROM resilience_cdn_providers WHERE provider_id='npm'")->fetchColumn();
+                $audit = $this->db->prepare(
+                    "INSERT INTO resilience_cdn_audit_events
+                     (artifact_id,provider_id,action,actor_id,reason,policy_revision,metadata_json,created_at)
+                     VALUES (:artifact,'npm','object_missing','npm-registry-edge',
+                      'Verified npm object missing or size mismatch. ',:policy,'{}',:created)"
+                );
+                $audit->execute(['artifact'=>$artifact['id'],'policy'=>(string)($policy ?: 'unversioned'),'created'=>$now]);
+            }
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    private function json(int $status, array $body, array $headers = []): array
+    {
+        return ['status'=>$status,'headers'=>$headers,'body'=>$body];
+    }
+}
