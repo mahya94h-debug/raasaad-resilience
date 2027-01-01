@@ -12,7 +12,7 @@ use Throwable;
  * The production process must additionally run inside the dedicated
  * PrivateNetwork/systemd sandbox template.
  */
-final class PdfTextExtractor
+final class PdfTextExtractor implements PdfDocumentExtractor
 {
     private string $pdftotext;
     private string $prlimit;
@@ -56,6 +56,11 @@ final class PdfTextExtractor
         $this->maxPageCharacters=$maxPageCharacters;
         $this->maxTotalCharacters=$maxTotalCharacters;
         $this->processRunner=$processRunner;
+    }
+
+    public function version(): string
+    {
+        return 'poppler-layout-v1';
     }
 
     /** @return array{documents:list<array{path:string,text:string,characters:int}>,total_characters:int,pages:int} */
@@ -127,73 +132,13 @@ final class PdfTextExtractor
 
     private function runPdftotext(string $input,string $workDirectory): array
     {
-        if(!is_executable($this->pdftotext) || !is_executable($this->prlimit) || !function_exists('proc_open')) {
-            throw new RuntimeException('Poppler, prlimit or process control is unavailable; PDF extraction fails closed.');
+        if(!is_executable($this->pdftotext) || !is_executable($this->prlimit)) {
+            throw new RuntimeException('Poppler or prlimit is unavailable; PDF extraction fails closed.');
         }
-        $command=[
-            $this->prlimit,
-            '--cpu='.$this->cpuSeconds,
-            '--as='.$this->memoryBytes,
-            '--nproc=16',
-            '--fsize='.$this->maxOutputBytes,
-            '--nofile=64',
-            '--',
-            $this->pdftotext,
-            '-enc','UTF-8',
-            '-layout',
-            '-q',
-            $input,
-            '-',
-        ];
-        $descriptors=[
-            0=>['file','/dev/null','r'],
-            1=>['pipe','w'],
-            2=>['pipe','w'],
-        ];
-        $environment=['PATH'=>'/usr/bin:/bin','HOME'=>$workDirectory,'TMPDIR'=>$workDirectory,'LANG'=>'C.UTF-8','LC_ALL'=>'C.UTF-8'];
-        $process=proc_open($command,$descriptors,$pipes,$workDirectory,$environment,['bypass_shell'=>true]);
-        if(!is_resource($process)) {
-            throw new RuntimeException('Cannot start the sandboxed PDF parser.');
-        }
-        stream_set_blocking($pipes[1],false);
-        stream_set_blocking($pipes[2],false);
-        $stdout='';$stderr='';$deadline=microtime(true)+$this->wallSeconds;$timedOut=false;$oversized=false;$exitCode=null;
-        try {
-            while(true) {
-                if(microtime(true)>$deadline) {
-                    $timedOut=true;proc_terminate($process,9);break;
-                }
-                $read=[];
-                if(!feof($pipes[1])){$read[]=$pipes[1];}
-                if(!feof($pipes[2])){$read[]=$pipes[2];}
-                if($read!==[]) {
-                    $write=null;$except=null;
-                    @stream_select($read,$write,$except,0,100000);
-                    foreach($read as $stream) {
-                        $chunk=fread($stream,8192);
-                        if(!is_string($chunk) || $chunk===''){continue;}
-                        if($stream===$pipes[1]) {
-                            $stdout.=$chunk;
-                            if(strlen($stdout)>$this->maxOutputBytes) {$oversized=true;proc_terminate($process,9);break 2;}
-                        } else {
-                            if(strlen($stderr)<65536){$stderr.=substr($chunk,0,65536-strlen($stderr));}
-                        }
-                    }
-                }
-                $status=proc_get_status($process);
-                if(!$status['running']) {
-                    if(is_int($status['exitcode']) && $status['exitcode']>=0){$exitCode=$status['exitcode'];}
-                    if(feof($pipes[1]) && feof($pipes[2])){break;}
-                }
-            }
-        } finally {
-            foreach($pipes as $pipe){if(is_resource($pipe)){fclose($pipe);}}
-        }
-        $closedExit=proc_close($process);
-        if($timedOut){throw new RuntimeException('PDF parser exceeded wall-clock timeout.');}
-        if($oversized){throw new RuntimeException('PDF parser exceeded stdout byte ceiling.');}
-        $exit=$exitCode ?? $closedExit;
-        return ['stdout'=>$stdout,'stderr'=>$stderr,'exit_code'=>$exit];
+        $runner=new SandboxedProcessRunner($this->prlimit);
+        return $runner->run([
+            $this->pdftotext,'-enc','UTF-8','-layout','-q',$input,'-',
+        ],$workDirectory,$this->limits()+['max_file_bytes'=>$this->maxOutputBytes]);
     }
 
     private function normalize(string $text): string

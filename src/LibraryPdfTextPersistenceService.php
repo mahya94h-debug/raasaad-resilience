@@ -11,12 +11,10 @@ use Throwable;
 /** Persists page-provenanced PDF text only for currently approved, clean PDF objects. */
 final class LibraryPdfTextPersistenceService
 {
-    private const EXTRACTOR_VERSION='poppler-layout-v1';
-
     public function __construct(
         private PDO $db,
         private ContentAddressedFilesystemStore $store,
-        private PdfTextExtractor $extractor,
+        private PdfDocumentExtractor $extractor,
         private string $workRoot,
         private int $maxObjectBytes=104857600
     ) {
@@ -75,6 +73,8 @@ final class LibraryPdfTextPersistenceService
                 }
             }finally{fclose($input);fclose($output);}
 
+            $version=$this->extractor->version();
+            if(!preg_match('/^[a-z0-9][a-z0-9._-]{0,63}$/D',$version)){throw new RuntimeException('PDF extractor version identifier is invalid.');}
             $extracted=$this->extractor->extract($temporary,$this->workRoot);
             $now=gmdate('c');
             $this->db->beginTransaction();
@@ -90,7 +90,7 @@ final class LibraryPdfTextPersistenceService
                 $events=0;
                 foreach($extracted['documents'] as $ordinal=>$document){
                     $text=(string)$document['text'];$digest=hash('sha256',$text);
-                    $id=self::documentId($fileId,self::EXTRACTOR_VERSION,(string)$document['path']);
+                    $id=self::documentId($fileId,$version,(string)$document['path']);
                     $script=self::scriptHint($text);
                     $upsert=$this->db->prepare(
                         "INSERT INTO resilience_library_text_documents
@@ -99,9 +99,9 @@ final class LibraryPdfTextPersistenceService
                          ON CONFLICT(file_id,extractor_version,source_path) DO UPDATE SET
                          ordinal=excluded.ordinal,text_content=excluded.text_content,
                          character_count=excluded.character_count,script_hint=excluded.script_hint,
-                         content_sha256=excluded.content_sha256,index_status='pending',updated_at=excluded.updated_at"
+                         content_sha256=excluded.content_sha256,index_status=CASE WHEN resilience_library_text_documents.content_sha256<>excluded.content_sha256 THEN 'pending' ELSE resilience_library_text_documents.index_status END,updated_at=excluded.updated_at"
                     );
-                    $upsert->execute(['id'=>$id,'file'=>$fileId,'version'=>self::EXTRACTOR_VERSION,'path'=>$document['path'],
+                    $upsert->execute(['id'=>$id,'file'=>$fileId,'version'=>$version,'path'=>$document['path'],
                         'ordinal'=>$ordinal,'text'=>$text,'characters'=>(int)$document['characters'],'script'=>$script,
                         'digest'=>$digest,'created'=>$now,'updated'=>$now]);
                     $event=$this->db->prepare(
@@ -116,7 +116,7 @@ final class LibraryPdfTextPersistenceService
                 $this->db->commit();
             }catch(Throwable $e){if($this->db->inTransaction()){$this->db->rollBack();}throw $e;}
             return ['file_id'=>$fileId,'pages'=>$extracted['pages'],'documents'=>count($extracted['documents']),
-                'characters'=>$extracted['total_characters'],'outbox_events'=>$events,'extractor_version'=>self::EXTRACTOR_VERSION];
+                'characters'=>$extracted['total_characters'],'outbox_events'=>$events,'extractor_version'=>$version];
         }finally{if(is_file($temporary) && !is_link($temporary)){@unlink($temporary);}}
     }
 

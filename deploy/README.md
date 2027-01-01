@@ -42,9 +42,10 @@ install -o root -g raasaad-resilience-operator -m 0640 deploy/env/operator.env.e
 install -o root -g raasaad-resilience-auditor -m 0640 deploy/env/audit.env.example /etc/raasaad-resilience/audit.env
 install -o root -g raasaad-resilience-indexer -m 0640 deploy/env/indexer.env.example /etc/raasaad-resilience/indexer.env
 install -o root -g raasaad-resilience-pdf -m 0640 deploy/env/pdf-extractor.env.example /etc/raasaad-resilience/pdf-extractor.env
+install -o root -g raasaad-resilience-pdf -m 0640 deploy/env/pdf-ocr.env.example /etc/raasaad-resilience/pdf-ocr.env
 install -o root -g raasaad-resilience-restorer -m 0640 deploy/env/restore.env.example /etc/raasaad-resilience/restore.env
 
-# Edit all six files locally. Replace every REPLACE_* value and the example hostname.
+# Edit all seven files locally. Replace every REPLACE_* value and the example hostname.
 # Do not put real secrets in Git, shell history, tickets or CI logs.
 editor /etc/raasaad-resilience/worker.env
 editor /etc/raasaad-resilience/operator.env
@@ -52,6 +53,7 @@ editor /etc/raasaad-resilience/audit.env
 editor /etc/raasaad-resilience/indexer.env
 editor /etc/raasaad-resilience/restore.env
 editor /etc/raasaad-resilience/pdf-extractor.env
+editor /etc/raasaad-resilience/pdf-ocr.env
 
 install -o root -g root -m 0644 deploy/systemd/*.service /etc/systemd/system/
 install -o root -g root -m 0644 deploy/systemd/*.timer /etc/systemd/system/
@@ -91,6 +93,7 @@ systemctl list-timers 'raasaad-resilience-*'
 - Review `journalctl -u raasaad-resilience-worker.service`, `journalctl -u raasaad-resilience-robots.service`, `journalctl -u raasaad-resilience-audit.service` and `journalctl -u raasaad-resilience-indexer.service` and `journalctl -u "raasaad-resilience-restore@${OBJECT_SHA256}.service"`. Do not log environment files or tokens.
 - Disable timers before maintenance: `systemctl disable --now raasaad-resilience-worker.timer raasaad-resilience-robots.timer raasaad-resilience-audit.timer raasaad-resilience-indexer.timer`.
 - Never respond to an audit anomaly by deleting or rewriting objects automatically. Preserve the report and use a separately reviewed recovery procedure.
-- The PDF extractor is invoked per approved file, not by an enabled timer. Install `poppler-utils` and `util-linux` on the isolated host, apply reviewed migrations, then run `systemctl start 'raasaad-resilience-pdf-extractor@FILE_UUID.service'`. Review `journalctl -u 'raasaad-resilience-pdf-extractor@FILE_UUID.service'`; do not pass unreviewed IDs or upload arbitrary PDFs directly to this service.
+- The PDF text extractor is invoked per approved file, not by an enabled timer. Install `poppler-utils` and `util-linux` on the isolated host, apply reviewed migrations, then run `systemctl start 'raasaad-resilience-pdf-extractor@FILE_UUID.service'`.
+- The OCR fallback is a separate manual stage. Install `poppler-utils`, `util-linux`, `tesseract-ocr`, `tesseract-ocr-fas` and `tesseract-ocr-eng` (plus any separately reviewed language packs) before invoking `systemctl start 'raasaad-resilience-pdf-ocr@FILE_UUID.service'`. Review the matching journal. Language packs must be preinstalled; the service has no network access and never downloads models. Do not pass unreviewed IDs or upload arbitrary PDFs directly to either service.
 
 The worker and operator units have network access by design. The auditor, indexer and restorer have only AF_UNIX and are not able to open network sockets. The restorer can write only to the private restore staging directory. No public object-serving endpoint is provided by this package.
