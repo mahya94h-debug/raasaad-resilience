@@ -38,9 +38,14 @@ final class SiteClaimService
             return $this->response(422, ['error' => 'invalid_host']);
         }
 
-        $claim = $this->db->prepare('SELECT id FROM resilience_site_claims WHERE host = :host');
-        $claim->execute(['host' => $host]);
-        if ($claim->fetch()) {
+        $claimQuery = $this->db->prepare('SELECT id, status, expires_at FROM resilience_site_claims WHERE host = :host');
+        $claimQuery->execute(['host' => $host]);
+        $existingClaim = $claimQuery->fetch();
+        if ($existingClaim && $existingClaim['status'] === 'pending_verification' && strtotime($existingClaim['expires_at']) < time()) {
+            $this->db->prepare("UPDATE resilience_site_claims SET status = 'expired' WHERE id = :id")->execute(['id' => $existingClaim['id']]);
+            $existingClaim['status'] = 'expired';
+        }
+        if ($existingClaim && $existingClaim['status'] !== 'expired') {
             return $this->response(409, ['error' => 'domain_already_claimed']);
         }
         $source = $this->db->prepare('SELECT id FROM resilience_sources WHERE host = :host');
@@ -49,24 +54,29 @@ final class SiteClaimService
             return $this->response(409, ['error' => 'domain_already_registered']);
         }
 
-        $id = self::uuid();
+        $id = $existingClaim['id'] ?? self::uuid();
         $token = bin2hex(random_bytes(24));
         $dnsName = '_raasaad-resilience.' . $host;
         $dnsValue = 'raasaad-resilience-verification=' . $token;
         $created = gmdate('c');
         $expires = gmdate('c', time() + 86400);
-        $insert = $this->db->prepare('INSERT INTO resilience_site_claims (id, tenant_id, host, token_hash, status, created_at, expires_at) VALUES (:id,:tenant,:host,:hash,:status,:created,:expires)');
-        try {
-            $insert->execute([
-                'id'=>$id, 'tenant'=>$tenantId, 'host'=>$host,
-                'hash'=>hash('sha256', $token), 'status'=>'pending_verification',
-                'created'=>$created, 'expires'=>$expires,
-            ]);
-        } catch (PDOException $e) {
-            if ((string) $e->getCode() === '23000' || str_contains(strtolower($e->getMessage()), 'unique')) {
-                return $this->response(409, ['error' => 'domain_already_claimed']);
+        if ($existingClaim) {
+            $refresh = $this->db->prepare("UPDATE resilience_site_claims SET tenant_id = :tenant, token_hash = :hash, status = 'pending_verification', created_at = :created, expires_at = :expires, verified_at = NULL, source_id = NULL WHERE id = :id");
+            $refresh->execute(['tenant'=>$tenantId, 'hash'=>hash('sha256',$token), 'created'=>$created, 'expires'=>$expires, 'id'=>$id]);
+        } else {
+            $insert = $this->db->prepare('INSERT INTO resilience_site_claims (id, tenant_id, host, token_hash, status, created_at, expires_at) VALUES (:id,:tenant,:host,:hash,:status,:created,:expires)');
+            try {
+                $insert->execute([
+                    'id'=>$id, 'tenant'=>$tenantId, 'host'=>$host,
+                    'hash'=>hash('sha256', $token), 'status'=>'pending_verification',
+                    'created'=>$created, 'expires'=>$expires,
+                ]);
+            } catch (PDOException $e) {
+                if ((string) $e->getCode() === '23000' || str_contains(strtolower($e->getMessage()), 'unique')) {
+                    return $this->response(409, ['error' => 'domain_already_claimed']);
+                }
+                throw $e;
             }
-            throw $e;
         }
 
         return $this->response(201, [
