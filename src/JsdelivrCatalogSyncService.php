@@ -71,6 +71,11 @@ final class JsdelivrCatalogSyncService
                 if(!str_starts_with($file['name'],'/')||str_starts_with($file['name'],'//'))throw new RuntimeException('Stored jsDelivr file path is not a canonical package-relative path.');
                 $remoteFiles[]=['path'=>substr($file['name'],1),'hash'=>(string)($file['sha256_base64']??''),'size'=>(int)($file['size']??-1)];
             }
+            foreach(['js','css'] as $kind){
+                $entryFile=$meta['entrypoints'][$kind]['file']??null;
+                if($entryFile!==null&&(!is_string($entryFile)||!str_starts_with($entryFile,'/')||str_starts_with($entryFile,'//')))
+                    throw new RuntimeException('Stored jsDelivr entrypoint path is not canonical.');
+            }
             $entrypoints=[
                 'js'=>isset($meta['entrypoints']['js']['file'])?substr((string)$meta['entrypoints']['js']['file'],1):null,
                 'css'=>isset($meta['entrypoints']['css']['file'])?substr((string)$meta['entrypoints']['css']['file'],1):null,
