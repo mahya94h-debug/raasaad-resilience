@@ -1,0 +1,12 @@
+[Unit]
+Description=Schedule resumable RaaSaaD npm registry replication feed batches
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=2min
+RandomizedDelaySec=30s
+AccuracySec=1s
+Unit=raasaad-resilience-npm-replication.service
+
+[Install]
+WantedBy=timers.target
