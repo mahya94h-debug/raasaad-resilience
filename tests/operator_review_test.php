@@ -7,7 +7,7 @@ use Raasaad\Resilience\App;
 function operatorReviewTests(PDO $pdo, App $app, array $auth): void
 {
     putenv('RESILIENCE_OPERATOR_TOKEN=abcdef0123456789abcdef0123456789');
-    $operator = ['Authorization'=>'Bearer abcdef0123456789abcdef0123456789','X-Operator-Id'=>'reviewer.test'];
+    $operator = ['Authorization'=>'Bearer abcdef0123456789abcdef0123456789'];
     $source = $app->handle('POST','/v1/sources',$auth,json_encode([
         'host'=>'review-queue.example','policyVersion'=>'2027-01','rightsBasis'=>'open_license'
     ],JSON_THROW_ON_ERROR));
@@ -36,7 +36,7 @@ function operatorReviewTests(PDO $pdo, App $app, array $auth): void
         throw new RuntimeException('paused source can be resumed');
     }
     $events = $pdo->query('SELECT action, operator_id FROM resilience_source_review_events WHERE source_id = '.$pdo->quote($id).' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
-    if (count($events) !== 3 || $events[0]['action'] !== 'approve' || $events[2]['operator_id'] !== 'reviewer.test') {
+    if (count($events) !== 3 || $events[0]['action'] !== 'approve' || !str_starts_with($events[2]['operator_id'], 'credential-')) {
         throw new RuntimeException('every successful source decision must be audited');
     }
 }
