@@ -97,7 +97,7 @@ final class NpmTarballValidator
                     $this->skipBytes($stream, (512 - ($size % 512)) % 512);
                     try {
                         $decoded = json_decode($json, true, 32, JSON_THROW_ON_ERROR);
-                    } catch (\\JsonException $e) {
+                    } catch (\JsonException $e) {
                         throw new RuntimeException('npm package manifest is not valid JSON.', 0, $e);
                     }
                     if (!is_array($decoded) || array_is_list($decoded) ||
