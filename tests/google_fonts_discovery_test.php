@@ -19,17 +19,6 @@ function googleFontsDiscoveryServiceTests(PDO $pdo): void
     };
     $calls=0;
     $body=$css('https://fonts.gstatic.com/s/roboto/v30/Roboto-Regular.woff2');
-    $makeService=static function(string $cssBody) use (&$calls):GoogleFontsDiscoveryService {
-        $fetcher=new SafeHttpFetcher(
-            static fn(string $host):array=>['1.1.1.1'],
-            static function(string $host,string $path,string $ip,int $maxBytes,array $headers=[]) use (&$calls,$cssBody):array {
-                $calls++;
-                return ['status'=>200,'headers'=>['content-type'=>'text/css'],'body'=>$cssBody];
-            }
-        );
-        return new GoogleFontsDiscoveryService($GLOBALS['pdo']??throw new RuntimeException('test database unavailable'),
-            new GoogleFontsCssConnector($fetcher));
-    };
     $service=new GoogleFontsDiscoveryService($pdo,new GoogleFontsCssConnector(new SafeHttpFetcher(
         static fn(string $host):array=>['1.1.1.1'],
         static function(string $host,string $path,string $ip,int $maxBytes,array $headers=[]) use (&$calls,$body):array {
@@ -60,7 +49,7 @@ function googleFontsDiscoveryServiceTests(PDO $pdo): void
         throw new RuntimeException('repeating an unchanged Google Fonts request must be idempotent.');
     }
 
-    $changedCss=$css('https://fonts.gstatic.com/s/roboto/v30/alternate/Roboto-Regular.woff2');
+    $changedCss=$css('https://fonts.gstatic.com/s/roboto-alt/v30/Roboto-Regular.woff2');
     $changedService=new GoogleFontsDiscoveryService($pdo,new GoogleFontsCssConnector(new SafeHttpFetcher(
         static fn(string $host):array=>['1.1.1.1'],
         static fn(string $host,string $path,string $ip,int $maxBytes,array $headers=[]):array=>[
