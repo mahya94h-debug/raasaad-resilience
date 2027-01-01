@@ -121,15 +121,17 @@ final class CdxjIndexBuilder
             }
             fclose($output);
             $output = null;
-            @chmod($temporaryOutput, 0640);
+            if (!chmod($temporaryOutput, 0640)) {
+                throw new RuntimeException('Cannot set private CDXJ index permissions.');
+            }
+            clearstatcache(true, $temporaryOutput);
+            $size = filesize($temporaryOutput);
+            $sha256 = hash_file('sha256', $temporaryOutput);
+            if (!is_int($size) || !is_string($sha256)) {
+                throw new RuntimeException('Temporary CDXJ index could not be verified.');
+            }
             if (!rename($temporaryOutput, $target)) {
                 throw new RuntimeException('Atomic CDXJ index publication failed.');
-            }
-            clearstatcache(true, $target);
-            $size = filesize($target);
-            $sha256 = hash_file('sha256', $target);
-            if (!is_int($size) || !is_string($sha256)) {
-                throw new RuntimeException('Published CDXJ index could not be verified.');
             }
             return ['records'=>$records,'bytes'=>$size,'sha256'=>$sha256,'path'=>$target];
         } catch (Throwable $e) {
