@@ -21,4 +21,4 @@ The provider must be explicitly enabled and migration 019 must be applied to the
 
 ## Next security gate
 
-Before downloading any candidate, the implementation must add bounded streaming transfer to quarantine (not in-memory buffering), exact upstream SRI verification, a safe gzip/tar validator that rejects traversal, links and special files without extracting, fail-closed malware scanning, per-package and global byte budgets, rate/concurrency limits, and immutable manifest publication. Only then can an operator review a candidate's actual license/notice evidence and approve redistribution. The current generic artifact ingestion path is not yet considered sufficient for npm tarballs.
+Before downloading a candidate, an operator must review actual license/notice evidence and approve redistribution. The separate operator-gated ingestion stage then performs bounded streaming transfer, strong SRI verification, non-extracting gzip/tar validation, exact package-manifest identity checks, fail-closed malware scanning and private SHA-256 object storage. See [npm tarball ingestion](NPM-TARBALL-INGESTION.md).

@@ -12,7 +12,7 @@ The production transport uses cURL's write callback and bounded disk writes. The
 
 `NpmTarballValidator` inspects gzip-compressed tar streams without extracting files. It validates gzip magic, tar header checksums, numeric fields, end markers, member paths under the required `package/` root, duplicate/case-colliding paths, entry count, per-file size, total expanded size and compression ratio. It rejects symbolic/hard links, devices, sparse files, global PAX metadata and unsupported tar entry types. Bounded local PAX path/size records and GNU long-name records are supported. No lifecycle script, package code or downloaded executable is run.
 
-Validation is structural, not a malware or rights decision. The next integration stage must still verify upstream SRI over the exact downloaded bytes, scan fail-closed, re-check rights immediately before publication, store by SHA-256, audit the decision and leave delivery disabled until a separate npm-compatible read API is complete.
+Validation is structural, not a malware or rights decision. The operator-gated ingestion stage now verifies all stored strong SRI digests over the exact downloaded bytes, requires `package/package.json` to match the exact package/version coordinate, scans fail-closed, re-checks rights/provider/source/integrity immediately before publication, stores by SHA-256 and audits the decision. Delivery remains disabled until a separate npm-compatible read API is complete.
 
 ## Conservative operating limits
 

@@ -22,7 +22,7 @@ final class NpmTarballValidator
     }
 
     /** @return array{status:string,entries:int,expanded_bytes:int,compressed_bytes:int} */
-    public function validate(string $path): array
+    public function validate(string $path, ?string $expectedPackageName = null, ?string $expectedVersion = null): array
     {
         if(!is_file($path) || is_link($path) || !is_readable($path)){
             throw new RuntimeException('npm tarball file is missing or unsafe.');
@@ -34,7 +34,7 @@ final class NpmTarballValidator
         if($raw!=="\x1f\x8b"){throw new RuntimeException('npm tarball must be gzip-compressed tar data.');}
         $stream=@gzopen($path,'rb');
         if($stream===false){throw new RuntimeException('npm tarball gzip stream cannot be opened.');}
-        $entries=0;$headersSeen=0;$expanded=0;$names=[];$pendingPath=null;$pendingSize=null;$ended=false;
+        $entries=0;$headersSeen=0;$expanded=0;$names=[];$pendingPath=null;$pendingSize=null;$ended=false;$manifest=null;
         try{
             while(true){
                 $header=$this->readExact($stream,512,true);
@@ -89,13 +89,36 @@ final class NpmTarballValidator
                 if($entries>$this->maxEntries){throw new RuntimeException('npm tarball entry count exceeds its limit.');}
                 $expanded+=$size;
                 if($expanded>$this->maxExpandedBytes){throw new RuntimeException('npm tarball expanded size exceeds its limit.');}
-                $this->skipEntryData($stream,$size);
+                if ($entryPath === 'package/package.json' && $type !== '5') {
+                    if ($size < 2 || $size > 1048576) {
+                        throw new RuntimeException('npm package manifest is empty or exceeds its 1 MiB limit.');
+                    }
+                    $json = $this->readExact($stream, $size);
+                    $this->skipBytes($stream, (512 - ($size % 512)) % 512);
+                    try {
+                        $decoded = json_decode($json, true, 32, JSON_THROW_ON_ERROR);
+                    } catch (\JsonException $e) {
+                        throw new RuntimeException('npm package manifest is not valid JSON.', 0, $e);
+                    }
+                    if (!is_array($decoded) || array_is_list($decoded) ||
+                        !is_string($decoded['name'] ?? null) || !is_string($decoded['version'] ?? null)) {
+                        throw new RuntimeException('npm package manifest is missing its name or version.');
+                    }
+                    if (($expectedPackageName !== null && $decoded['name'] !== $expectedPackageName) ||
+                        ($expectedVersion !== null && $decoded['version'] !== $expectedVersion)) {
+                        throw new RuntimeException('npm package manifest identity does not match the catalog coordinate.');
+                    }
+                    $manifest = ['name'=>$decoded['name'], 'version'=>$decoded['version']];
+                } else {
+                    $this->skipEntryData($stream,$size);
+                }
             }
             if(!$ended || $entries<1){throw new RuntimeException('npm tarball is incomplete or contains no package files.');}
+            if ($manifest === null) { throw new RuntimeException('npm tarball does not contain package/package.json.'); }
             if($expanded>0 && $expanded/$compressed>$this->maxCompressionRatio){
                 throw new RuntimeException('npm tarball compression ratio exceeds its limit.');
             }
-            return ['status'=>'tar_validated','entries'=>$entries,'expanded_bytes'=>$expanded,'compressed_bytes'=>$compressed];
+            return ['status'=>'tar_validated','entries'=>$entries,'expanded_bytes'=>$expanded,'compressed_bytes'=>$compressed,'package_name'=>$manifest['name'],'version'=>$manifest['version']];
         }finally{gzclose($stream);}
     }
 
