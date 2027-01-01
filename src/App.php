@@ -33,6 +33,11 @@ final class App
         return new self($pdo);
     }
 
+    public function database(): PDO
+    {
+        return $this->db;
+    }
+
     public function migrate(): void
     {
         $sql = file_get_contents(dirname(__DIR__) . '/database/schema.sql');
