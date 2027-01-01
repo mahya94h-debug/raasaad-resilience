@@ -53,7 +53,7 @@ function jsDelivrDataConnectorTests(): void
     );
     $connector=new JsDelivrDataConnector($fetcher);
     $npm=$connector->getNpmVersion('jquery','3.7.1');
-    if($npm['default']!=='/dist/jquery.min.js' || count($npm['files'])!==3 ||
+    if($npm['default']!=='/dist/jquery.min.js' || count($npm['files'])!==4 ||
         ($npm['entrypoints']['js']['file']??null)!=='/dist/jquery.min.js' ||
         ($npm['entrypoints']['css']['guessed']??null)!==true) {
         throw new RuntimeException('jsDelivr npm metadata and entrypoints should be normalized together.');
