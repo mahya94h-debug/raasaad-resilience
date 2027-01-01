@@ -45,4 +45,4 @@ The systemd units are prepared but not installed or running in production. The r
 
 ## Development
 
-See [CDN mirror architecture](docs/CDN-MIRROR-ARCHITECTURE.md), [provider policy matrix](docs/CDN-PROVIDER-MATRIX.md), [jsDelivr metadata adapter](docs/JSDELIVR-METADATA.md), [CDN developer guide](docs/CDN-DEVELOPER-GUIDE.md), [CDN threat model](docs/CDN-THREAT-MODEL.md), [Control-plane setup](docs/CONTROL-PLANE.md), [Architecture](docs/ARCHITECTURE.md), [Security](SECURITY.md), [Threat model](docs/THREAT-MODEL.md), [Roadmap](docs/ROADMAP.md), and [Operations](docs/OPERATIONS.md).
+See [CDN mirror architecture](docs/CDN-MIRROR-ARCHITECTURE.md), [provider policy matrix](docs/CDN-PROVIDER-MATRIX.md), [jsDelivr metadata adapter](docs/JSDELIVR-METADATA.md), [jsDelivr metadata sync operations](docs/JSDELIVR-METADATA-SYNC.md), [CDN developer guide](docs/CDN-DEVELOPER-GUIDE.md), [CDN threat model](docs/CDN-THREAT-MODEL.md), [Control-plane setup](docs/CONTROL-PLANE.md), [Architecture](docs/ARCHITECTURE.md), [Security](SECURITY.md), [Threat model](docs/THREAT-MODEL.md), [Roadmap](docs/ROADMAP.md), and [Operations](docs/OPERATIONS.md).
