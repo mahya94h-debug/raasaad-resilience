@@ -85,12 +85,13 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [x] Implement the official npm replication change-feed follower with opaque sequence checkpoints, transactional package-ID queueing, deletion handling and bounded scheduled batches (activation pending).
 - [x] Fetch bounded abbreviated npm packuments separately from `registry.npmjs.org`, validate package/version/dependency/tarball metadata and persist immutable snapshots; tarball ingestion and rights approval remain separate.
 - [x] Add a bounded jsDelivr exact-version metadata adapter for npm/scoped npm and GitHub package file manifests, hashes and npm entrypoints; no global catalog crawl or auto-ingestion.
-- [ ] Connect jsDelivr metadata to durable package-priority queues and participating-site dependency observations.
+- [x] Add explicit, bounded jsDelivr npm package sync from verified npm metadata snapshots into rights-pending static-file candidates.
+- [ ] Connect jsDelivr package sync to durable package-priority queues and participating-site dependency observations.
 - [x] Implement operator-only rights review queue with fail-closed license evidence, attribution, deny and revocation decisions.
 - [ ] Implement provider-specific license evidence, attribution and takedown policy records.
 - [x] Implement approval-triggered, leased and retryable cdnjs ingestion jobs with stale-lease protection, bounded attempts and rights-revocation cancellation.
-- [ ] Extend ingestion queues to npm/other providers with per-provider rate and storage quotas, dead-letter operations and cache-purge propagation.
-- [x] Implement rights-gated cdnjs artifact ingestion with private quarantine, ClamAV fail-closed scanning, SRI verification and SHA-256 content-addressed storage.
+- [ ] Extend ingestion queues to npm and remaining providers with per-provider rate/storage quotas, dead-letter operations and cache-purge propagation.
+- [x] Implement rights-gated cdnjs and jsDelivr static-asset ingestion with private quarantine, ClamAV fail-closed scanning, SRI verification and SHA-256 content-addressed storage.
 - [x] Add bounded streaming npm tarball fetch and gzip/tar structural validation primitives (no extraction, no automatic downloads).
 - [x] Add operator-gated npm tarball ingestion with strong SRI verification, package-manifest identity binding, fail-closed ClamAV scanning and private SHA-256 object storage; public npm registry delivery remains pending.
 - [x] Implement rights-gated immutable npm tarball object publication with strong SRI, package-coordinate and private-object digest verification.
@@ -100,7 +101,8 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [ ] Implement catalog-to-object integrity reconciliation and orphan-object accounting.
 - [x] Add idempotent npm tarball candidate discovery with exact source and strong SRI checks; candidates remain rights-pending and no bytes are downloaded.
 - [x] Define portability, interoperability, migration rollback and independent-mirror exit guarantees.
-- [x] Implement read-only cdnjs local delivery (GET/HEAD, conditional ETag, MIME, CORS, nosniff and bounded cache) through Nginx internal object redirects; no origin fallback.
+- [x] Implement read-only cdnjs and jsDelivr npm-asset local delivery (GET/HEAD, conditional ETag, MIME, CORS, nosniff and bounded cache) through Nginx internal object redirects; no origin fallback.
+- [ ] Add jsDelivr GitHub `/gh/` local delivery, unpkg compatibility routing and Google Fonts family/font mirroring.
 - [ ] Complete production range/load verification, purge propagation and immutable-cache policy for all providers.
 - [x] Implement public verified catalog search API and measured status endpoint with no fabricated coverage percentage.
 - [x] Publish a Persian developer portal page with search, copy-ready URLs/SRI and migration guidance.
