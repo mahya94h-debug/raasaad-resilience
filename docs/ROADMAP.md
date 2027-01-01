@@ -4,17 +4,21 @@
 - [x] Establish repository mission and service boundaries.
 - [x] Define data classes and minimum security requirements.
 - [x] Add CI baseline and operational guidance.
+- [x] Threat-model public capture, tenant backup and restore workflows.
 - [ ] Agree on first deployment environment and storage capacity.
-- [ ] Threat-model public capture, tenant backup and restore workflows.
 
 ## P1 — Public archive MVP
-- [ ] Source registry and allowlist.
-- [ ] Crawl policy, robots and rate-limit enforcement.
+- [x] Versioned internal API contract and threat model.
+- [x] Authenticated source registry with explicit rights basis and pending-review default.
+- [x] Durable capture request records with idempotency and approved-source gate.
+- [ ] Operator workflow for source review, pause and takedown.
+- [ ] Domain ownership verification for participating site owners.
+- [ ] Crawl policy, robots and rate-limit enforcement in the worker.
 - [ ] Safe fetcher with SSRF and redirect protections.
-- [ ] WARC/WACZ-compatible capture and provenance manifest.
-- [ ] Content hashing, deduplication and resumable queues.
+- [ ] WARC/WACZ-compatible capture, provenance manifest and SHA-256 integrity.
+- [ ] Object storage, deduplication and resumable worker execution.
 - [ ] Snapshot viewer inside RaaSaaD (not GitHub).
-- [ ] Retention, takedown and rights-management workflow.
+- [ ] Retention and rights-management workflow.
 
 ## P2 — Open digital library
 - [ ] Authorized/open catalog connectors.
