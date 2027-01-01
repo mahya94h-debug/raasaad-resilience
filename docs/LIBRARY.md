@@ -80,6 +80,12 @@ The OpenSearch adapter requires HTTPS, a readable CA certificate, peer and hostn
 
 The worker is intentionally one-shot and is not installed or enabled by this repository change. Operators must separately provision a least-privilege database identity, OpenSearch role limited to the designated library index, network egress rules, CA trust and monitoring. No reader-facing query API or original-file serving endpoint is included. The current implementation indexes EPUB-derived text only; PDF/OCR and language identification remain separate work.
 
+## Rights revocation and index deletion
+
+Rejecting a catalog item, or changing metadata on a previously reviewed item, atomically queues a separate index-purge tombstone for every extracted text document. The purge queue is independent of the indexing outbox, has its own lease tokens, bounded retries and terminal failure state, and uses idempotent per-document OpenSearch deletion. Re-approval cancels not-yet-started purge events and requeues the canonical text digests for indexing. If approval changes while a remote delete is in flight, the purge worker rechecks the catalog state and requeues the document so the index converges to the newly approved state.
+
+Run the purge worker separately with `php bin/purge-library-index-once.php` using the dedicated indexer environment. It never runs migrations or enables itself. Monitor pending/failed purge events; a failed deletion must be treated as an unresolved rights-removal incident, not silently ignored. This is an internal index-maintenance mechanism only: no public search endpoint or reader-facing content route is introduced. Original binary objects and extracted text are retained privately pending a separately approved retention/deletion policy; index deletion alone is not full data erasure.
+
 ## Remaining library work
 
 1. Implement bounded, provider-specific Open Library and Crossref connector adapters with retry/backoff, rate limits and provenance preservation.
