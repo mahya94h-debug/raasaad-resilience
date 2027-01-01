@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/bootstrap.php';
 
-use Raasaad\\Resilience\\App;
-use Raasaad\\Resilience\\NpmPackageMetadataConnector;
-use Raasaad\\Resilience\\NpmPackageMetadataSyncService;
-use Raasaad\\Resilience\\SafeHttpFetcher;
+use Raasaad\Resilience\App;
+use Raasaad\Resilience\NpmPackageMetadataConnector;
+use Raasaad\Resilience\NpmPackageMetadataSyncService;
+use Raasaad\Resilience\SafeHttpFetcher;
 
 try {
     $limit = 10;
