@@ -83,7 +83,7 @@ final class NpmReplicationConnector
     private function sequenceString(mixed $value): string
     {
         if ((!is_string($value) && !is_int($value)) || (string) $value === '' ||
-            strlen((string) $value) > 200 || preg_match('/[\\x00-\\x20\\x7F]/', (string) $value)) {
+            strlen((string) $value) > 200 || !ctype_digit((string) $value)) {
             throw new RuntimeException('npm replication sequence is invalid.');
         }
         return (string) $value;
@@ -91,8 +91,7 @@ final class NpmReplicationConnector
 
     private function validSequence(string $sequence): bool
     {
-        return $sequence !== '' && strlen($sequence) <= 200 &&
-            !preg_match('/[\\x00-\\x20\\x7F]/', $sequence);
+        return $sequence !== '' && strlen($sequence) <= 200 && ctype_digit($sequence);
     }
 
     private function validPackageName(string $name): bool
