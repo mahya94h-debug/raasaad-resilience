@@ -26,7 +26,7 @@ function cdnPublicDeliveryTests(PDO $pdo): void
           license_evidence_uri,attribution_text,redistribution_status,state,media_type,byte_size,
           sha256,sri_sha256,sri_sha384,sri_sha512,object_key,retrieved_at,verified_at,
           last_seen_upstream_at,created_at,updated_at)
-         VALUES (:id,'cdnjs','','cdn-delivery-test','1.0.0','jquery.min.js','1.0.0',
+         VALUES (:id,'cdnjs','',:package,'1.0.0',:path,'1.0.0',
           'https://cdnjs.cloudflare.com/ajax/libs/cdn-delivery-test/1.0.0/jquery.min.js',
           'MIT','https://opensource.org/license/mit/','Test project attribution',
           'approved','available_verified','application/javascript',:bytes,
@@ -34,7 +34,7 @@ function cdnPublicDeliveryTests(PDO $pdo): void
           CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"
     );
     $insert->execute([
-        'id'=>$id,'bytes'=>$object['bytes'],'sha'=>$object['sha256'],'object'=>$object['sha256'],
+        'id'=>$id,'package'=>'cdn-delivery-test','path'=>'jquery.min.js','bytes'=>$object['bytes'],'sha'=>$object['sha256'],'object'=>$object['sha256'],
         'sri256'=>'sha256-'.base64_encode(hash('sha256',$bytes,true)),
         'sri384'=>'sha384-'.base64_encode(hash('sha384',$bytes,true)),
         'sri512'=>'sha512-'.base64_encode(hash('sha512',$bytes,true)),
@@ -59,7 +59,7 @@ function cdnPublicDeliveryTests(PDO $pdo): void
 
     $missingId='20000000-0000-4000-8000-000000000002';
     $insert->execute([
-        'id'=>$missingId,'bytes'=>999,'sha'=>str_repeat('a',64),'object'=>str_repeat('a',64),
+        'id'=>$missingId,'package'=>'cdn-delivery-missing','path'=>'jquery.min.js','bytes'=>999,'sha'=>str_repeat('a',64),'object'=>str_repeat('a',64),
         'sri256'=>null,'sri384'=>null,'sri512'=>null,
     ]);
     $missing=$app->handle('GET','/cdnjs/cdn-delivery-missing/1.0.0/jquery.min.js',$headers,'');
