@@ -180,6 +180,9 @@ libraryEpubIntakeTests($pdo);
 
 require __DIR__ . '/epub_text_extractor_test.php';
 epubTextExtractorTests();
+
+require __DIR__ . '/library_text_persistence_test.php';
+libraryTextPersistenceTests($pdo);
 robotsRefreshTests($pdo, $app, $auth);
 
 echo "Control-plane integration tests passed.\n";
