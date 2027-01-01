@@ -48,10 +48,10 @@ The configured root must be outside every web-served document root and writable 
 
 ## Current limitations
 
-- Worker lease/acknowledgement endpoints are implemented, but no network fetcher or running worker is included. A leased capture is still only a job record; it does not fetch or store page bytes.
+- The pinned HTTPS fetcher and one-shot capture worker are implemented. The worker is not installed or supervised in production; no systemd unit or deployment is included.
 - Source approval is intentionally an operator-controlled state transition; DNS ownership proof does not auto-approve capture. The TXT challenge is one-time, expires after 24 hours, and only its SHA-256 hash is stored.
-- Robots policy ingestion is available through a dedicated operator-authenticated endpoint for an already-fetched document. Required-robots sources fail closed until an available policy is ingested; the endpoint stores the bounded document, its digest and check time, and parsed crawl delay. Worker claims are blocked until required policy is available, and queued paths disallowed by the stored rules are rejected before leasing. Network retrieval, DNS pinning, redirect validation and bounded cache refresh remain responsibilities of the future SSRF-safe fetcher.
-- No user-facing RaaSaaD integration, malware scanning, WARC writer, retention worker or restore workflow exists yet. The DNS claim API is internal and must only be called by RaaSaaD after authenticating the user and binding tenantId to that user's immutable account ID.
+- Robots policy ingestion is available through a dedicated operator-authenticated endpoint. The pinned HTTPS fetcher can retrieve robots.txt safely, but automatic robots refresh and ingestion orchestration are not yet wired. Required-robots sources fail closed until an available policy is ingested; queued paths disallowed by stored rules are rejected before leasing.
+- WARC 1.1 response records and private content-addressed storage are implemented. Request records, WARC indexes/CDX, malware scanning, safe object serving, retention/deletion, restore and user-facing RaaSaaD integration remain unimplemented. The DNS claim API is internal and must only be called by RaaSaaD after authenticating the user and binding tenantId to that user's immutable account ID.
 - Do not expose this service publicly or store customer backups in it.
 
 
