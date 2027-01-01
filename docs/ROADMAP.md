@@ -80,6 +80,7 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [x] Add disabled-by-default provider registry, strict HTTPS source-host allowlists and normalized catalog/ingestion schema.
 - [ ] Implement provider connector interfaces and normalized package/artifact coordinate schema.
 - [x] Implement read-only cdnjs official catalog adapter with bounded responses, exact-version manifests and SRI validation.
+- [x] Implement idempotent, bounded cdnjs metadata synchronization into the artifact catalog; keep rights pending and providers disabled by default.
 - [ ] Implement durable cdnjs catalog synchronization with checkpoints and deterministic fixtures.
 - [ ] Implement npm registry metadata/version discovery and exact tarball resolution; add jsDelivr API as discovery/compatibility adapter.
 - [ ] Implement provider-specific license evidence, attribution and takedown policy records.
