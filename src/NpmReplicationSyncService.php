@@ -55,27 +55,45 @@ final class NpmReplicationSyncService
             $since = $decoded['since'];
         }
 
-        $feed = $this->connector->getChanges($since, $limit);
+        try {
+            $feed = $this->connector->getChanges($since, $limit);
+        } catch (Throwable $e) {
+            $this->db->prepare(
+                "UPDATE resilience_cdn_provider_sync_state
+                 SET last_error_code = 'replication_feed_failed', updated_at = :updated
+                 WHERE provider_id = 'npm'"
+            )->execute(['updated'=>gmdate('c')]);
+            throw $e;
+        }
         $now = gmdate('c');
         $queued = 0;
         $deleted = 0;
-        $upsert = $this->db->prepare(
+        $find = $this->db->prepare(
+            'SELECT last_change_seq FROM resilience_npm_change_queue WHERE package_name = :name'
+        );
+        $insert = $this->db->prepare(
             "INSERT INTO resilience_npm_change_queue
                 (package_name,last_change_seq,is_deleted,status,last_seen_at,created_at,updated_at)
-             VALUES (:name,:seq,:deleted,:status,:seen,:created,:updated)
-             ON CONFLICT(package_name) DO UPDATE SET
-                last_change_seq = excluded.last_change_seq,
-                is_deleted = excluded.is_deleted,
-                status = excluded.status,
-                last_seen_at = excluded.last_seen_at,
-                updated_at = excluded.updated_at"
+             VALUES (:name,:seq,:deleted,:status,:seen,:created,:updated)"
+        );
+        $update = $this->db->prepare(
+            "UPDATE resilience_npm_change_queue
+             SET last_change_seq = :seq, is_deleted = :deleted, status = :status,
+                 last_seen_at = :seen, updated_at = :updated
+             WHERE package_name = :name"
         );
 
         $this->db->beginTransaction();
         try {
             foreach ($feed['changes'] as $change) {
+                $find->execute(['name'=>$change['id']]);
+                $existingSequence = $find->fetchColumn();
+                if (is_string($existingSequence) &&
+                    self::compareSequence($change['seq'], $existingSequence) <= 0) {
+                    continue;
+                }
                 $isDeleted = $change['deleted'];
-                $upsert->execute([
+                $params = [
                     'name'=>$change['id'],
                     'seq'=>$change['seq'],
                     'deleted'=>$isDeleted ? 1 : 0,
@@ -83,8 +101,13 @@ final class NpmReplicationSyncService
                     'seen'=>$now,
                     'created'=>$now,
                     'updated'=>$now,
-                ]);
-                $queued += $upsert->rowCount() > 0 && !$isDeleted ? 1 : 0;
+                ];
+                if ($existingSequence === false) {
+                    $insert->execute($params);
+                } else {
+                    $update->execute($params);
+                }
+                $queued += $isDeleted ? 0 : 1;
                 $deleted += $isDeleted ? 1 : 0;
             }
 
@@ -110,5 +133,17 @@ final class NpmReplicationSyncService
             'last_seq'=>$feed['last_seq'],
             'pending'=>$feed['pending'],
         ];
+    }
+
+    private static function compareSequence(string $left, string $right): int
+    {
+        $left = ltrim($left, '0');
+        $right = ltrim($right, '0');
+        $left = $left === '' ? '0' : $left;
+        $right = $right === '' ? '0' : $right;
+        if (strlen($left) !== strlen($right)) {
+            return strlen($left) <=> strlen($right);
+        }
+        return strcmp($left, $right);
     }
 }
