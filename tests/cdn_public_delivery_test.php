@@ -7,6 +7,9 @@ use Raasaad\Resilience\ContentAddressedFilesystemStore;
 
 function cdnPublicDeliveryTests(PDO $pdo): void
 {
+    $cdnEnabled=(int)$pdo->query("SELECT enabled FROM resilience_cdn_providers WHERE provider_id='cdnjs'")->fetchColumn();
+    $jsdelivrEnabled=(int)$pdo->query("SELECT enabled FROM resilience_cdn_providers WHERE provider_id='jsdelivr'")->fetchColumn();
+    $pdo->exec("UPDATE resilience_cdn_providers SET enabled=1 WHERE provider_id IN ('cdnjs','jsdelivr')");
     $root=sys_get_temp_dir().'/raasaad-cdn-delivery-'.bin2hex(random_bytes(6));
     $objectRoot=$root.'/objects';
     $store=new ContentAddressedFilesystemStore($objectRoot);
@@ -56,6 +59,43 @@ function cdnPublicDeliveryTests(PDO $pdo): void
     $traversal=$app->handle('GET','/cdnjs/cdn-delivery-test/1.0.0/%2e%2e/private.js',$headers,'');
     check($traversal['status']===404, 'traversal paths must not resolve to artifacts');
 
+    $jsdelivrId='20000000-0000-4000-8000-000000000003';
+    $jsdelivrBytes='export default "verified jsDelivr asset";';
+    $jsdelivrStream=fopen('php://temp','w+b');
+    fwrite($jsdelivrStream,$jsdelivrBytes);
+    rewind($jsdelivrStream);
+    $jsdelivrObject=$store->putStream($jsdelivrStream,1048576);
+    fclose($jsdelivrStream);
+    $insertJsdelivr=$pdo->prepare(
+        "INSERT INTO resilience_cdn_artifacts
+         (id,provider_id,namespace,package_name,version,path,immutable_ref,source_uri,license_id,
+          license_evidence_uri,attribution_text,redistribution_status,state,media_type,byte_size,
+          sha256,sri_sha256,sri_sha384,sri_sha512,object_key,retrieved_at,verified_at,
+          last_seen_upstream_at,created_at,updated_at)
+         VALUES (:id,'jsdelivr','@raasaad-test','local-package','1.2.3','dist/index.js','1.2.3',
+          'https://cdn.jsdelivr.net/npm/%40raasaad-test/local-package@1.2.3/dist/index.js',
+          'MIT','https://opensource.org/license/mit/','Test jsDelivr attribution',
+          'approved','available_verified','application/javascript',:bytes,
+          :sha,:sri256,:sri384,:sri512,:object,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,
+          CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"
+    );
+    $insertJsdelivr->execute([
+        'id'=>$jsdelivrId,'bytes'=>$jsdelivrObject['bytes'],'sha'=>$jsdelivrObject['sha256'],'object'=>$jsdelivrObject['sha256'],
+        'sri256'=>'sha256-'.base64_encode(hash('sha256',$jsdelivrBytes,true)),
+        'sri384'=>'sha384-'.base64_encode(hash('sha384',$jsdelivrBytes,true)),
+        'sri512'=>'sha512-'.base64_encode(hash('sha512',$jsdelivrBytes,true)),
+    ]);
+    $jsdelivr=$app->handle('GET','/jsdelivr/npm/%40raasaad-test%2Flocal-package@1.2.3/dist/index.js',$headers,'');
+    check($jsdelivr['status']===200 &&
+        $jsdelivr['internalRedirect']==='/_cdn_objects/'.$store->relativePathFor($jsdelivrObject['sha256']),
+        'scoped jsDelivr assets must resolve to the exact approved private object');
+    check($jsdelivr['headers']['Content-Type']==='application/javascript' &&
+        $jsdelivr['headers']['Cache-Control']==='public, max-age=3600',
+        'jsDelivr delivery must preserve verified MIME and bounded caching');
+    $jsdelivrHead=$app->handle('HEAD','/jsdelivr/npm/%40raasaad-test%2Flocal-package@1.2.3/dist/index.js',$headers,'');
+    check($jsdelivrHead['status']===200 && $jsdelivrHead['internalRedirect']===$jsdelivr['internalRedirect'],
+        'jsDelivr HEAD must expose the same exact object representation');
+
     $missingId='20000000-0000-4000-8000-000000000002';
     $insert->execute([
         'id'=>$missingId,'package'=>'cdn-delivery-missing','path'=>'jquery.min.js','bytes'=>999,'sha'=>str_repeat('a',64),'object'=>str_repeat('a',64),
@@ -72,6 +112,10 @@ function cdnPublicDeliveryTests(PDO $pdo): void
         foreach (new DirectoryIterator($path) as $entry) { if (!$entry->isDot()) { $remove($entry->getPathname()); } }
         @rmdir($path);
     };
+    $pdo->prepare('DELETE FROM resilience_cdn_audit_events WHERE artifact_id=:id')->execute(['id'=>$jsdelivrId]);
+    $pdo->prepare('DELETE FROM resilience_cdn_artifacts WHERE id=:id')->execute(['id'=>$jsdelivrId]);
     $remove($root);
     putenv('RESILIENCE_OBJECT_STORE_ROOT');
+    $pdo->prepare("UPDATE resilience_cdn_providers SET enabled=:enabled WHERE provider_id='cdnjs'")->execute(['enabled'=>$cdnEnabled]);
+    $pdo->prepare("UPDATE resilience_cdn_providers SET enabled=:enabled WHERE provider_id='jsdelivr'")->execute(['enabled'=>$jsdelivrEnabled]);
 }
