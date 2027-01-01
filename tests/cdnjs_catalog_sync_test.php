@@ -83,4 +83,7 @@ function cdnjsCatalogSyncTests(PDO $pdo): void
     check($clearedCursor === null, 'completed catalog sweep should clear its cursor for the next full reconciliation');
     $catalogCount = (int) $pdo->query("SELECT COUNT(*) FROM resilience_cdn_artifacts WHERE provider_id = 'cdnjs'")->fetchColumn();
     check($catalogCount === 4, 'catalog sweep should add the second library without duplicating existing artifacts');
+
+    // Keep this shared in-memory integration database isolated for the following rights-review tests.
+    $pdo->exec("DELETE FROM resilience_cdn_artifacts WHERE provider_id = 'cdnjs' AND package_name = 'jquery-ui'");
 }
