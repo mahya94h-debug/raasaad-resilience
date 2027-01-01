@@ -45,11 +45,16 @@ function libraryTextPersistenceTests(PDO $pdo): void
         $document['index_status']!=='pending' || !hash_equals(hash('sha256',$document['text_content']),$document['content_sha256'])) {
         throw new RuntimeException('Persisted text must retain provenance, script hint and verified digest without active content.');
     }
+    $pdo->prepare("UPDATE resilience_library_text_documents SET index_status='indexed' WHERE id=:id")->execute(['id'=>$document['id']]);
+    $pdo->prepare("UPDATE resilience_library_index_outbox SET status='done' WHERE document_id=:id")->execute(['id'=>$document['id']]);
     $second=$service->extractEpub($fileId);
     $count=(int)$pdo->query("SELECT COUNT(*) FROM resilience_library_text_documents WHERE file_id=".$pdo->quote($fileId))->fetchColumn();
     $events=(int)$pdo->query("SELECT COUNT(*) FROM resilience_library_index_outbox WHERE document_id=".$pdo->quote((string)$document['id']))->fetchColumn();
-    if ($second['outbox_events']!==0 || $count!==1 || $events!==1) {
-        throw new RuntimeException('Repeated extraction must be idempotent and not duplicate indexing events.');
+    $state=$pdo->prepare('SELECT index_status FROM resilience_library_text_documents WHERE id=:id');$state->execute(['id'=>$document['id']]);
+    $eventState=$pdo->prepare('SELECT status FROM resilience_library_index_outbox WHERE document_id=:id');$eventState->execute(['id'=>$document['id']]);
+    if ($second['outbox_events']!==0 || $count!==1 || $events!==1 ||
+        $state->fetchColumn()!=='indexed' || $eventState->fetchColumn()!=='done') {
+        throw new RuntimeException('Repeated extraction must preserve indexed state and not duplicate indexing events.');
     }
 
     $pdo->prepare("UPDATE resilience_library_files SET scan_status='infected' WHERE id=:id")->execute(['id'=>$fileId]);
