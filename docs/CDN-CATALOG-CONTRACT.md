@@ -26,7 +26,7 @@ Returns timestamped aggregate counts for available assets from enabled providers
 
 ## Artifact delivery
 
-The artifact hostname is separate from the control-plane API. It serves only a catalog entry whose provider is enabled, state is `available_verified`, redistribution status is approved and private object matches the recorded digest/size. The public route is a deterministic mapping to one immutable coordinate. A missing object, metadata mismatch, disabled provider, revoked rights or quarantine state fails closed. CDNJS and Google Fonts WOFF2 binary routes are implemented; a local Google Fonts CSS2 stylesheet generator remains pending.
+The artifact hostname is separate from the control-plane API. It serves only a catalog entry whose provider is enabled, state is `available_verified`, redistribution status is approved and private object matches the recorded digest/size. The public route is a deterministic mapping to one immutable coordinate. A missing object, metadata mismatch, disabled provider, revoked rights or quarantine state fails closed. CDNJS and Google Fonts WOFF2 binary routes are implemented. The Google Fonts CSS route generates stylesheets only when every face in the exact snapshot is locally verified and rights-approved; no origin fallback exists.
 
 ## Internal operator API
 
