@@ -64,12 +64,13 @@ final class CdnArtifactIngestionService
             throw new RuntimeException('Invalid CDN artifact identifier.');
         }
         $stmt=$this->db->prepare(
-            "SELECT id,provider_id,package_name,version,path,source_uri,redistribution_status,state,
-                    sri_sha256,sri_sha384,sri_sha512
-             FROM resilience_cdn_artifacts
-             WHERE id=:id AND state='eligible_pending_ingestion' AND redistribution_status='approved'
-               AND license_evidence_uri IS NOT NULL
-               AND EXISTS (SELECT 1 FROM resilience_cdn_providers p WHERE p.provider_id=resilience_cdn_artifacts.provider_id AND p.enabled=1)"
+            "SELECT a.id,a.provider_id,a.package_name,a.version,a.path,a.source_uri,a.redistribution_status,a.state,
+                    a.license_id,a.license_evidence_uri,a.attribution_text,a.sri_sha256,a.sri_sha384,a.sri_sha512,
+                    p.policy_revision
+             FROM resilience_cdn_artifacts a
+             JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id
+             WHERE a.id=:id AND a.state='eligible_pending_ingestion' AND a.redistribution_status='approved'
+               AND a.license_evidence_uri IS NOT NULL AND p.enabled=1"
         );
         $stmt->execute(['id'=>$artifactId]);
         $artifact=$stmt->fetch();
@@ -145,23 +146,57 @@ final class CdnArtifactIngestionService
             } finally {
                 fclose($stream);
             }
-            if ($stored['bytes']!==$bytes) {
-                throw new RuntimeException('Stored CDN artifact byte count changed.');
+            if ($stored['bytes']!==$bytes || !$this->store->verify($stored['sha256'])) {
+                throw new RuntimeException('Stored CDN artifact digest or byte count verification failed.');
             }
             $now=gmdate('c');
             $this->db->beginTransaction();
             try {
+                $freshQuery=$this->db->prepare(
+                    "SELECT a.provider_id,a.package_name,a.version,a.path,a.source_uri,a.license_id,
+                            a.license_evidence_uri,a.attribution_text,a.sri_sha256,a.sri_sha384,a.sri_sha512,
+                            a.state,a.redistribution_status,p.enabled,p.policy_revision
+                     FROM resilience_cdn_artifacts a
+                     JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id
+                     WHERE a.id=:id"
+                );
+                $freshQuery->execute(['id'=>$artifactId]);
+                $fresh=$freshQuery->fetch();
+                if (!$fresh || $fresh['state']!=='eligible_pending_ingestion' ||
+                    $fresh['redistribution_status']!=='approved' || (int)$fresh['enabled']!==1) {
+                    throw new RuntimeException('CDN artifact rights or provider eligibility changed during ingestion.');
+                }
+                foreach (['provider_id','package_name','version','path','source_uri','license_id',
+                    'license_evidence_uri','attribution_text','sri_sha256','sri_sha384','sri_sha512','policy_revision'] as $field) {
+                    if (!hash_equals((string)($artifact[$field]??''),(string)($fresh[$field]??''))) {
+                        throw new RuntimeException('CDN artifact source, rights evidence or provider policy changed during ingestion.');
+                    }
+                }
                 $update=$this->db->prepare(
                     "UPDATE resilience_cdn_artifacts
                      SET state='available_verified',sha256=:sha,object_key=:object,byte_size=:bytes,
                          media_type=:mime,sri_sha256=:sri256,sri_sha384=:sri384,sri_sha512=:sri512,
                          retrieved_at=:retrieved,verified_at=:verified,updated_at=:updated
-                     WHERE id=:id AND state='eligible_pending_ingestion' AND redistribution_status='approved'"
+                     WHERE id=:id AND provider_id=:provider AND package_name=:package AND version=:version
+                       AND path=:path AND source_uri=:source AND license_id=:license
+                       AND license_evidence_uri=:evidence AND attribution_text=:attribution
+                       AND state='eligible_pending_ingestion' AND redistribution_status='approved'
+                       AND COALESCE(sri_sha256,'')=:expected256 AND COALESCE(sri_sha384,'')=:expected384
+                       AND COALESCE(sri_sha512,'')=:expected512
+                       AND EXISTS (SELECT 1 FROM resilience_cdn_providers p
+                         WHERE p.provider_id=:provider_check AND p.enabled=1 AND p.policy_revision=:policy_revision)"
                 );
                 $update->execute([
                     'sha'=>$stored['sha256'],'object'=>$stored['sha256'],'bytes'=>$bytes,'mime'=>$mediaType,
                     'sri256'=>$sri256,'sri384'=>$sri384,'sri512'=>$sri512,
                     'retrieved'=>$now,'verified'=>$now,'updated'=>$now,'id'=>$artifactId,
+                    'provider'=>$artifact['provider_id'],'package'=>$artifact['package_name'],
+                    'version'=>$artifact['version'],'path'=>$artifact['path'],'source'=>$artifact['source_uri'],
+                    'license'=>$artifact['license_id'],'evidence'=>$artifact['license_evidence_uri'],
+                    'attribution'=>$artifact['attribution_text'],
+                    'expected256'=>$artifact['sri_sha256']??'','expected384'=>$artifact['sri_sha384']??'',
+                    'expected512'=>$artifact['sri_sha512']??'','provider_check'=>$artifact['provider_id'],
+                    'policy_revision'=>$artifact['policy_revision'],
                 ]);
                 if ($update->rowCount()!==1) {
                     throw new RuntimeException('CDN artifact rights or state changed during ingestion.');
