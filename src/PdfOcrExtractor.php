@@ -21,6 +21,7 @@ final class PdfOcrExtractor implements PdfDocumentExtractor
     private int $maxImageBytes;
     private int $maxPageCharacters;
     private int $maxTotalCharacters;
+    private int $maxTotalWallSeconds;
     private $commandRunner;
     private SandboxedProcessRunner $runner;
 
@@ -35,6 +36,7 @@ final class PdfOcrExtractor implements PdfDocumentExtractor
         int $maxImageBytes=20971520,
         int $maxPageCharacters=200000,
         int $maxTotalCharacters=10000000,
+        int $maxTotalWallSeconds=3600,
         ?callable $commandRunner=null
     ) {
         foreach([$pdfinfo,$pdftoppm,$tesseract] as $binary){
@@ -47,13 +49,13 @@ final class PdfOcrExtractor implements PdfDocumentExtractor
             $maxPages<1 || $maxPages>200 || $maxPixels<100000 || $maxPixels>16000000 ||
             $maxImageBytes<1024 || $maxImageBytes>104857600 ||
             $maxPageCharacters<128 || $maxPageCharacters>1000000 ||
-            $maxTotalCharacters<1024 || $maxTotalCharacters>50000000){
+            $maxTotalCharacters<1024 || $maxTotalCharacters>50000000 || $maxTotalWallSeconds<60 || $maxTotalWallSeconds>7200){
             throw new RuntimeException('Invalid OCR languages or resource ceilings.');
         }
         $this->pdfinfo=$pdfinfo;$this->pdftoppm=$pdftoppm;$this->tesseract=$tesseract;
         $this->languages=$languages;$this->maxPages=$maxPages;$this->maxPixels=$maxPixels;
         $this->maxImageBytes=$maxImageBytes;$this->maxPageCharacters=$maxPageCharacters;
-        $this->maxTotalCharacters=$maxTotalCharacters;$this->commandRunner=$commandRunner;
+        $this->maxTotalCharacters=$maxTotalCharacters;$this->maxTotalWallSeconds=$maxTotalWallSeconds;$this->commandRunner=$commandRunner;
         $this->runner=new SandboxedProcessRunner($prlimit);
     }
 
@@ -75,6 +77,7 @@ final class PdfOcrExtractor implements PdfDocumentExtractor
         $head=file_get_contents($realFile,false,null,0,8);
         if(!is_string($head) || !str_starts_with($head,'%PDF-')){throw new RuntimeException('OCR PDF signature is invalid.');}
 
+        $started=microtime(true);
         $info=$this->run([$this->pdfinfo,$realFile],$realWork,$this->limits(15,10,268435456,65536,1048576));
         if($info['exit_code']!==0 || !preg_match('/^Pages:\s*([0-9]+)\s*$/m',$info['stdout'],$match)){
             throw new RuntimeException('PDF page count could not be safely determined.');
@@ -84,6 +87,7 @@ final class PdfOcrExtractor implements PdfDocumentExtractor
 
         $documents=[];$total=0;
         for($page=1;$page<=$pages;$page++){
+            if(microtime(true)-$started>$this->maxTotalWallSeconds){throw new RuntimeException('PDF OCR exceeded the total wall-clock budget.');}
             $prefix=$realWork.DIRECTORY_SEPARATOR.'ocr-'.bin2hex(random_bytes(12));
             $image=$prefix.'.png';
             try{
