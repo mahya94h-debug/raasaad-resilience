@@ -79,6 +79,8 @@ function cdnPublicDeliveryTests(PDO $pdo): void
         'sri384'=>'sha384-'.base64_encode(hash('sha384',$fontBytes,true)),
         'sri512'=>'sha512-'.base64_encode(hash('sha512',$fontBytes,true)),
     ]);
+    $fontProviderEnabled=(int)$pdo->query("SELECT enabled FROM resilience_cdn_providers WHERE provider_id='google-fonts'")->fetchColumn();
+    $pdo->exec("UPDATE resilience_cdn_providers SET enabled=1 WHERE provider_id='google-fonts'");
     $fontUrl='/fonts/google/Roboto/v30/Roboto-Regular.woff2';
     $fontServed=$app->handle('GET',$fontUrl,$headers,'');
     check($fontServed['status']===200, 'approved local Google Fonts WOFF2 must be publicly addressable');
@@ -93,6 +95,7 @@ function cdnPublicDeliveryTests(PDO $pdo): void
         'Google Fonts WOFF2 HEAD must expose the same representation');
     $fontWrongHost=$app->handle('GET',$fontUrl,['Host'=>'raasaad.ir'],'');
     check($fontWrongHost['status']===421,'Google Fonts binary delivery must be restricted to the CDN hostname');
+    $pdo->prepare("UPDATE resilience_cdn_providers SET enabled=:enabled WHERE provider_id='google-fonts'")->execute(['enabled'=>$fontProviderEnabled]);
     $traversal=$app->handle('GET','/cdnjs/cdn-delivery-test/1.0.0/%2e%2e/private.js',$headers,'');
     check($traversal['status']===404, 'traversal paths must not resolve to artifacts');
 
