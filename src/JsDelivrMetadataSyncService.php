@@ -19,7 +19,7 @@ final class JsDelivrMetadataSyncService
         $this->db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
     }
 
-    /** @return array{status:string,queued:int,processed:int,fetched:int,unsupported:int,retried:int,failed:int,remaining:int} */
+    /** @return array{status:string,queued:int,processed:int,fetched:int,unsupported:int,retried:int,failed:int,cancelled:int,remaining:int} */
     public function syncBatch(int $limit=5): array
     {
         if($limit<1 || $limit>20) throw new RuntimeException('jsDelivr metadata batch must be between 1 and 20 candidates.');
@@ -29,7 +29,7 @@ final class JsDelivrMetadataSyncService
         $enabled=[];
         foreach($providers as $provider) $enabled[$provider['provider_id']]=(int)$provider['enabled']===1;
         if(!($enabled['npm']??false) || !($enabled['jsdelivr']??false)) {
-            return ['status'=>'disabled','queued'=>0,'processed'=>0,'fetched'=>0,'unsupported'=>0,'retried'=>0,'failed'=>0,'remaining'=>0];
+            return ['status'=>'disabled','queued'=>0,'processed'=>0,'fetched'=>0,'unsupported'=>0,'retried'=>0,'failed'=>0,'cancelled'=>0,'remaining'=>0];
         }
 
         $now=gmdate('c');
@@ -61,7 +61,7 @@ final class JsDelivrMetadataSyncService
             try {
                 $metadata=$this->connector->getNpmVersion($job['package_name'],$job['version']);
                 if(!$this->complete($job,$metadata)) {
-                    $result['failed']++;
+                    $result['cancelled']++;
                     continue;
                 }
                 $result['fetched']++;
@@ -70,6 +70,7 @@ final class JsDelivrMetadataSyncService
                 if($state==='unsupported') $result['unsupported']++;
                 elseif($state==='pending') $result['retried']++;
                 elseif($state==='failed') $result['failed']++;
+                elseif($state==='cancelled') $result['cancelled']++;
             }
         }
         $result['remaining']=(int)$this->db->query(
@@ -111,7 +112,7 @@ final class JsDelivrMetadataSyncService
                    AND q.attempts<:max
                    AND ((q.status='pending' AND q.available_at<=:now)
                      OR (q.status='processing' AND q.lease_until<=:now))
-                 ORDER BY q.available_at ASC,q.created_at ASC,q.package_name ASC LIMIT 1"
+                 ORDER BY q.available_at ASC,q.created_at ASC,q.package_name ASC,q.version ASC,q.artifact_id ASC LIMIT 1"
             );
             $query->execute(['max'=>self::MAX_ATTEMPTS,'now'=>$now]);
             $row=$query->fetch();
