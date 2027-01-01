@@ -126,7 +126,7 @@ final class NpmPackageFileAvailabilityService
     private function validVersion(string $version): bool
     {
         return strlen($version)<=160&&(bool)preg_match(
-            '#^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$#D',
+            '#^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$#D',
             $version
         );
     }
