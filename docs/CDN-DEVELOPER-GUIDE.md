@@ -23,8 +23,12 @@ registry=https://cdn.raasaad.ir/npm/
 <!-- jsDelivr npm asset: exact version and file -->
 <script src="https://cdn.raasaad.ir/jsdelivr/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
 
-<!-- npm package registry: use the local registry in .npmrc -->
+
+For npm projects, set the registry in `.npmrc` and install an exact version:
+
+```ini
 registry=https://cdn.raasaad.ir/npm/
+```
 
 ```
 
