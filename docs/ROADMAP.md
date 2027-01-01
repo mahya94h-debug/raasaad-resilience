@@ -68,3 +68,25 @@ The checklist below reflects the code currently in `main`. A merged implementati
 - [ ] External security review and disaster-recovery exercise with measured RPO/RTO.
 
 No phase is production-ready merely because its code is merged. Security gates and recovery tests are release requirements.
+
+
+## P5 — RaaSaaD CDN & package mirror (new priority track)
+
+The detailed architecture and provider policy live in [CDN mirror architecture](CDN-MIRROR-ARCHITECTURE.md) and [provider matrix](CDN-PROVIDER-MATRIX.md). The digital-document library remains a separate product area.
+
+- [x] Define the product boundary, immutable URL model, provider-adapter contract, coverage metrics and outage-mode requirements.
+- [x] Define initial provider inventory and fail-closed rights/redistribution policy.
+- [x] Define developer migration guide and security threat model.
+- [ ] Implement provider connector interfaces and normalized package/artifact coordinate schema.
+- [ ] Implement cdnjs official catalog synchronization with checkpoints and deterministic fixtures.
+- [ ] Implement npm registry metadata/version discovery and exact tarball resolution; add jsDelivr API as discovery/compatibility adapter.
+- [ ] Implement provider-specific license evidence, attribution and takedown policy records.
+- [ ] Implement bounded, resumable ingestion jobs with quotas, leases, rate limits and retry/backoff.
+- [ ] Implement quarantine, archive/package validation, malware scanning policy and SHA-256/SRI manifest generation.
+- [ ] Implement immutable object publication and catalog-to-object integrity reconciliation.
+- [ ] Implement read-only local artifact delivery (GET/HEAD/range, MIME, CORS, nosniff, ETag and immutable caching) with no origin fallback.
+- [ ] Implement public catalog/search API, availability status and verified copy-ready snippets.
+- [ ] Implement developer portal and migration guidance for scripts, stylesheets, fonts, CSS assets and ESM dependency graphs.
+- [ ] Implement truthful coverage dashboards (catalog, artifact, observed dependency coverage, freshness and integrity denominators).
+- [ ] Complete outage-mode, load, abuse, rights-revocation, restore and security tests before any production approval.
+- [ ] Provision and verify `cdn.raasaad.ir`, TLS, storage capacity, bandwidth, replication and monitoring only after explicit production approval.
