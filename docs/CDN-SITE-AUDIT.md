@@ -36,7 +36,7 @@ GitHub CDN routes, dynamic runtime URL construction, CSS/JS dependency graphs, i
 - unpinned_version / unpinned_or_implicit_entrypoint: pin an exact version and explicit file path first.
 - unsupported_* / unsafe_coordinate: manual review is required.
 
-For npm static files, submit the exact package, version and path coordinates to POST /v1/cdn/npm/files/availability. Use a returned URL and SRI only when available=true. For cdnjs, submit the exact provider/package/version/path coordinates to POST /v1/cdn/availability. Use a returned URL and SRI only when available=true. Candidate mappings never bypass rights review.
+For npm static files, submit the exact package, version and path coordinates to POST /v1/cdn/npm/files/availability. Use a returned URL and SRI only when available=true. For cdnjs, submit the exact provider/package/version/path coordinates to POST /v1/cdn/availability. Use a returned URL and SRI only when available=true. Candidate mappings never bypass rights review. If the exact version is not yet in the discovered catalog, an operator can run `php bin/sync-cdnjs-version-once.php --library=jquery --version=1.12.4`. This reads the official cdnjs catalog and creates pending metadata candidates only; it does not download binaries or approve redistribution.
 
 ## Portability and safety
 
