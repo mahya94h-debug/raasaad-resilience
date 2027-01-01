@@ -180,5 +180,13 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertEqual(set(schema['properties']['action']['enum']), {'approve', 'deny', 'revoke'})
         self.assertEqual(schema['properties']['reason']['minLength'], 10)
 
+    def test_public_cdn_catalog_api_has_bounded_search_and_measured_status(self):
+        search = SPEC['paths']['/v1/cdn/search']['get']
+        status = SPEC['paths']['/v1/cdn/status']['get']
+        params = {item['name']: item for item in search['parameters']}
+        self.assertTrue(params['q']['required'])
+        self.assertEqual(params['limit']['schema']['maximum'], 100)
+        self.assertIn('200', status['responses'])
+
 if __name__ == '__main__':
     unittest.main()
