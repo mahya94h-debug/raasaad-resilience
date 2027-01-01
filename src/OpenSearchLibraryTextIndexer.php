@@ -85,6 +85,50 @@ final class OpenSearchLibraryTextIndexer
         return $results;
     }
 
+    /**
+     * Return the indexed content digest for each requested stable document ID.
+     * Missing documents map to null; transport or malformed bulk responses fail closed.
+     *
+     * @param list<string> $documentIds
+     * @return array<string,string|null>
+     */
+    public function getDocumentDigests(array $documentIds): array
+    {
+        if(count($documentIds)>250){throw new RuntimeException('OpenSearch reconciliation batch exceeds 250 documents.');}
+        if($documentIds===[]){return [];}
+        foreach($documentIds as $id){
+            if(!is_string($id) || !preg_match('/^[0-9a-f-]{36}$/iD',$id)){
+                throw new RuntimeException('Invalid document identity in OpenSearch reconciliation batch.');
+            }
+        }
+        $this->ensureIndex();
+        $response=$this->request('POST','/'.rawurlencode($this->index).'/_mget',
+            json_encode(['ids'=>array_values($documentIds)],JSON_THROW_ON_ERROR));
+        if($response['status']<200 || $response['status']>=300 ||
+            !is_array($response['body']) || !isset($response['body']['docs']) ||
+            !is_array($response['body']['docs']) || count($response['body']['docs'])!==count($documentIds)){
+            throw new RuntimeException('OpenSearch multi-get reconciliation response is incomplete.');
+        }
+        $result=[];
+        foreach($response['body']['docs'] as $document){
+            if(!is_array($document) || !is_string($document['_id'] ?? null) ||
+                !in_array($document['_id'],$documentIds,true)){
+                throw new RuntimeException('OpenSearch multi-get response contains an unknown document identity.');
+            }
+            $digest=null;
+            if(($document['found'] ?? false)===true){
+                $candidate=$document['_source']['content_sha256'] ?? null;
+                if(!is_string($candidate) || !preg_match('/^[a-f0-9]{64}$/D',$candidate)){
+                    throw new RuntimeException('An indexed library document has no valid content digest.');
+                }
+                $digest=$candidate;
+            }
+            $result[$document['_id']]=$digest;
+        }
+        foreach($documentIds as $id){if(!array_key_exists($id,$result)){throw new RuntimeException('OpenSearch multi-get omitted a requested document.');}}
+        return $result;
+    }
+
     /** Idempotent removal of a single library document from the private index. */
     public function deleteDocument(string $documentId): void
     {
