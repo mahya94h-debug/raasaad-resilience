@@ -10,7 +10,7 @@ function cdnProviderRegistryTests(PDO $pdo): void
     $providers = $registry->all();
     check(count($providers) >= 6, 'initial CDN provider registry must include the core provider set');
     check($registry->get('cdnjs')['discovery'] === 'official_catalog_api', 'cdnjs must use its official catalog API');
-    check($registry->get('npm')['hosts'] === ['registry.npmjs.org'], 'npm registry host must be exact and allowlisted');
+    check($registry->get('npm')['hosts'] === ['replicate.npmjs.com','registry.npmjs.org'], 'npm replication and metadata hosts must be exact and allowlisted');
     check($registry->allowsSourceUri('cdnjs', 'https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js'), 'known cdnjs asset host must be allowed');
     check($registry->allowsSourceUri('npm', 'https://registry.npmjs.org/jquery/-/jquery-3.7.1.tgz'), 'official npm tarball host must be allowed');
     check(!$registry->allowsSourceUri('cdnjs', 'https://evil.example/asset.js'), 'unregistered hosts must be rejected');
