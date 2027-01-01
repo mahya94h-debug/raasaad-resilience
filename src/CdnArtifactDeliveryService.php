@@ -17,7 +17,7 @@ final class CdnArtifactDeliveryService
 
     public function __construct(private PDO $db,private ContentAddressedFilesystemStore $store) {}
 
-    public function serve(string $library,string $version,string $file,string $method,array $headers): array
+    public function serve(string $library,string $version,string $file,string $method,array $headers,string $providerId='cdnjs'): array
     {
         $host=$this->header($headers,'host');
         $host=strtolower(trim(explode(':',$host,2)[0]));
@@ -32,20 +32,26 @@ final class CdnArtifactDeliveryService
         $library=rawurldecode($library);
         $version=rawurldecode($version);
         $file=rawurldecode($file);
-        if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/D',$library) ||
-            !preg_match('/^[0-9][A-Za-z0-9.+_-]{0,159}$/D',$version) ||
+        if (!in_array($providerId,['cdnjs','google-fonts'],true) ||
+            !($providerId==='google-fonts'
+                ? (bool)preg_match('/^[\\p{L}\\p{N}][\\p{L}\\p{N} ._-]{0,159}$/uD',$library)
+                : (bool)preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/D',$library)) ||
+            !($providerId==='google-fonts'
+                ? (bool)preg_match('/^v[0-9]{1,12}$/D',$version)
+                : (bool)preg_match('/^[0-9][A-Za-z0-9.+_-]{0,159}$/D',$version)) ||
             $file==='' || strlen($file)>1024 || str_starts_with($file,'/') ||
             str_contains($file,'\\') || !App::validRelativePath('/'.$file)) {
             return $this->json(404,['error'=>'not_found']);
         }
         $stmt=$this->db->prepare(
-            "SELECT id,sha256,object_key,byte_size,media_type,verified_at
-             FROM resilience_cdn_artifacts
-             WHERE provider_id='cdnjs' AND package_name=:library AND version=:version AND path=:path
-               AND state='available_verified' AND redistribution_status='approved'
+            "SELECT a.id,a.provider_id,a.sha256,a.object_key,a.byte_size,a.media_type,a.verified_at
+             FROM resilience_cdn_artifacts a
+             JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id AND p.enabled=1
+             WHERE a.provider_id=:provider AND a.package_name=:library AND a.version=:version AND a.path=:path
+               AND a.state='available_verified' AND a.redistribution_status='approved'
              LIMIT 1"
         );
-        $stmt->execute(['library'=>$library,'version'=>$version,'path'=>$file]);
+        $stmt->execute(['provider'=>$providerId,'library'=>$library,'version'=>$version,'path'=>$file]);
         $artifact=$stmt->fetch(PDO::FETCH_ASSOC);
         if (!$artifact) { return $this->json(404,['error'=>'not_found']); }
         $digest=(string)$artifact['sha256'];
@@ -105,9 +111,9 @@ final class CdnArtifactDeliveryService
                 $audit=$this->db->prepare(
                     "INSERT INTO resilience_cdn_audit_events
                      (artifact_id,provider_id,action,actor_id,reason,policy_revision,metadata_json,created_at)
-                     VALUES (:artifact,'cdnjs','object_missing','delivery-edge','Verified object missing or size mismatch.','delivery-v1','{}',:created)"
+                     VALUES (:artifact,:provider,'object_missing','delivery-edge','Verified object missing or size mismatch.','delivery-v1','{}',:created)"
                 );
-                $audit->execute(['artifact'=>$artifact['id'],'created'=>$now]);
+                $audit->execute(['artifact'=>$artifact['id'],'provider'=>$artifact['provider_id'],'created'=>$now]);
             }
             $this->db->commit();
         } catch (\Throwable $e) {

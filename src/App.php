@@ -125,6 +125,17 @@ final class App
                 $delivery = new CdnArtifactDeliveryService($this->db, new ContentAddressedFilesystemStore($objectRoot, true));
                 return $delivery->serve($cdnMatch[1], $cdnMatch[2], $cdnMatch[3], $method, $headers);
             }
+            if (str_starts_with($path, '/fonts/google/')) {
+                if (!preg_match('#^/fonts/google/([A-Za-z0-9%._+-]{1,500})/(v[0-9]{1,12})/([^/]{1,300})$#D', $path, $fontMatch)) {
+                    return $this->response(404, ['error'=>'not_found']);
+                }
+                $objectRoot = getenv('RESILIENCE_OBJECT_STORE_ROOT') ?: '';
+                if ($objectRoot === '') {
+                    return $this->response(503, ['error'=>'cdn_storage_unavailable']);
+                }
+                $delivery = new CdnArtifactDeliveryService($this->db, new ContentAddressedFilesystemStore($objectRoot, true));
+                return $delivery->serve($fontMatch[1], $fontMatch[2], $fontMatch[3], $method, $headers, 'google-fonts');
+            }
             $operatorRoute = str_starts_with($path, '/v1/operator/');
             $workerRoute = str_starts_with($path, '/v1/worker/');
             if (!$operatorRoute && !$workerRoute && !$this->authorized($headers)) {

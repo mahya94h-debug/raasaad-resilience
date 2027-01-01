@@ -1,6 +1,6 @@
-# CDN catalog and API contract (proposed)
+# CDN catalog and API contract
 
-Status: design contract only. Routes are not implemented or publicly available.
+Status: read-only search/status routes and verified asset delivery are implemented in repository code. They are not production-live until CDN DNS, TLS, Nginx routing, persistent storage, capacity and outage tests pass.
 
 ## Public read API
 
@@ -10,7 +10,7 @@ Base path proposal: `/v1/cdn`.
 
 `GET /v1/cdn/search?q=<term>&provider=<id>&type=<asset-type>&limit=<n>&cursor=<opaque>`
 
-Returns catalog entries and an opaque pagination cursor. Search results may include discovered or denied entries, but must never expose private ingestion locations, credentials or internal storage paths.
+Returns only exact, rights-approved, locally verified artifacts from providers that are currently enabled. Results never include discovered/denied entries, private ingestion locations, credentials or internal storage paths. CDNJS URLs use the provider route; Google Fonts URLs use the dedicated /fonts/google/{family}/{version}/{file} route.
 
 ### Read exact artifact metadata
 
@@ -22,11 +22,11 @@ Returns metadata only when the exact immutable coordinate exists. The response i
 
 `GET /v1/cdn/status`
 
-Returns timestamped aggregate counts and coverage values with denominators, provider scope, exclusions and measurement window. It must not leak customer domain names or per-tenant dependency inventories.
+Returns timestamped aggregate counts for available assets from enabled providers, separately reports verified assets stored under disabled providers, and reports provider enablement. Coverage remains null until an observed-dependency denominator and measurement window exist. It must not leak customer domain names or per-tenant dependency inventories. The response separates availableVerified/storedBytes from inactiveAvailableVerified/inactiveStoredBytes so a disabled provider is never represented as publicly available.
 
 ## Artifact delivery
 
-The artifact hostname is separate from the control-plane API. It serves only a catalog entry whose state is `available_verified` and whose manifest digest matches the object digest. The public route must be a deterministic mapping to one immutable manifest. A missing object, metadata mismatch, revoked rights or quarantine state fails closed.
+The artifact hostname is separate from the control-plane API. It serves only a catalog entry whose provider is enabled, state is `available_verified`, redistribution status is approved and private object matches the recorded digest/size. The public route is a deterministic mapping to one immutable coordinate. A missing object, metadata mismatch, disabled provider, revoked rights or quarantine state fails closed. CDNJS and Google Fonts WOFF2 binary routes are implemented; a local Google Fonts CSS2 stylesheet generator remains pending.
 
 ## Internal operator API
 
