@@ -37,7 +37,8 @@ The checklist below reflects the code currently in `main`. A merged implementati
 - [ ] Authorized/open catalog connectors.
 - [ ] ISBN/DOI and metadata normalization.
 - [x] Private PDF intake gate with size/signature checks, quarantine, fail-closed ClamAV scanning and private object storage.
-- [ ] EPUB/ZIP validation, PDF structural/active-content analysis, OCR and full-text extraction.
+- [x] Bounded, non-extracting EPUB ZIP/container validation with path, symlink, XML and decompression-limit checks.
+- [ ] PDF structural/active-content analysis, EPUB content sanitization, OCR and full-text extraction.
 - [ ] Language detection, provenance/license display and takedown workflow.
 - [ ] Public search integration for eligible materials.
 
