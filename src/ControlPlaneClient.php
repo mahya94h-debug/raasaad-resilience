@@ -53,6 +53,7 @@ final class ControlPlaneClient
         $body = json_encode((object)$payload, JSON_THROW_ON_ERROR);
         $responseBody = '';
         $overflow = false;
+        $headerBytes = 0;
         $curl = curl_init($this->baseUrl . $path);
         if ($curl === false) {
             throw new RuntimeException('Cannot initialize control-plane request.');
@@ -69,6 +70,10 @@ final class ControlPlaneClient
             CURLOPT_TIMEOUT => 10,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$headerBytes): int {
+                $headerBytes += strlen($line);
+                return $headerBytes <= 16384 ? strlen($line) : 0;
+            },
             CURLOPT_HTTPHEADER => [
                 'Authorization: Bearer ' . $this->token,
                 'Content-Type: application/json',
