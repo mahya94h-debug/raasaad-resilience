@@ -184,6 +184,9 @@ cdnArtifactIngestionTests($pdo);
 require __DIR__ . '/cdn_public_delivery_test.php';
 cdnPublicDeliveryTests($pdo);
 
+require __DIR__ . '/cdn_catalog_read_test.php';
+cdnCatalogReadTests($pdo);
+
 require __DIR__ . '/library_catalog_test.php';
 libraryCatalogTests($pdo, $app, $auth);
 

@@ -81,6 +81,11 @@ function cdnArtifactIngestionTests(PDO $pdo): void
     try { $service->ingest($deniedId); } catch (RuntimeException) { $denied=true; }
     check($denied, 'rights-denied artifacts must not be ingested');
 
+    $cleanupIds = [$goodId,$badId,$infectedId,$deniedId];
+    $placeholders = implode(',',array_fill(0,count($cleanupIds),'?'));
+    $pdo->prepare('DELETE FROM resilience_cdn_audit_events WHERE artifact_id IN ('.$placeholders.')')->execute($cleanupIds);
+    $pdo->prepare('DELETE FROM resilience_cdn_artifacts WHERE id IN ('.$placeholders.')')->execute($cleanupIds);
+
     $remove = static function (string $path) use (&$remove): void {
         if (!is_dir($path) || is_link($path)) { if (is_file($path) || is_link($path)) { @unlink($path); } return; }
         foreach (new DirectoryIterator($path) as $entry) {

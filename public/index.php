@@ -10,7 +10,10 @@ try {
     $app = App::connect();
     $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
     $headers = function_exists('getallheaders') ? getallheaders() : [];
-    $result = $app->handle($_SERVER['REQUEST_METHOD'] ?? 'GET', $path, $headers, file_get_contents('php://input') ?: '');
+    $queryString = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_QUERY) ?: '';
+    $query = [];
+    parse_str($queryString, $query);
+    $result = $app->handle($_SERVER['REQUEST_METHOD'] ?? 'GET', $path, $headers, file_get_contents('php://input') ?: '', $query);
     http_response_code($result['status']);
     foreach (($result['headers'] ?? []) as $name=>$value) {
         header($name . ': ' . $value);

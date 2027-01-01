@@ -1024,6 +1024,80 @@
           }
         }
       }
+    },
+    "/v1/cdn/search": {
+      "get": {
+        "operationId": "searchVerifiedCdnArtifacts",
+        "tags": [
+          "CDN catalog"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cdnjs",
+                "npm",
+                "jsdelivr",
+                "unpkg",
+                "google-fonts",
+                "github-releases"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified, rights-approved catalog artifacts"
+          },
+          "421": {
+            "description": "CDN hostname required"
+          },
+          "422": {
+            "description": "Invalid catalog query"
+          }
+        }
+      }
+    },
+    "/v1/cdn/status": {
+      "get": {
+        "operationId": "getCdnCatalogStatus",
+        "tags": [
+          "CDN catalog"
+        ],
+        "responses": {
+          "200": {
+            "description": "Measured catalog and storage status"
+          },
+          "421": {
+            "description": "CDN hostname required"
+          }
+        }
+      }
     }
   },
   "components": {
