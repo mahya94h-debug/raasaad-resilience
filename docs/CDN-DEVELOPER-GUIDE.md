@@ -37,7 +37,17 @@ Scoped packages retain their complete name:
 <script src="https://cdn.raasaad.ir/npm/@scope/widget@1.2.3/dist/index.js"></script>
 ```
 
-These URLs are available only for files individually approved and present in RaaSaaD's private object store. The route has no upstream fallback and uses a short cache lifetime to propagate rights revocation. Check availability with a request before migrating a production site; a package tarball being mirrored does not mean every extracted file is approved.
+These URLs are available only for files individually approved and present in RaaSaaD's private object store. The route has no upstream fallback and uses a short cache lifetime to propagate rights revocation. Before migration, check exact files in batches with `POST https://cdn.raasaad.ir/v1/cdn/npm/files/availability`:
+
+```json
+{
+  "files": [
+    {"package":"@scope/widget","version":"1.2.3","path":"dist/index.js"}
+  ]
+}
+```
+
+Use the returned `url` and `sri.sha512` only when `available` is true. Do not substitute an unversioned package path or an upstream URL when the response is false. Check availability with a request before migrating a production site; a package tarball being mirrored does not mean every extracted file is approved.
 
 ## Google Fonts local stylesheet
 
