@@ -443,17 +443,6 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          {
-            "name": "X-Operator-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 3,
-              "maxLength": 64,
-              "pattern": "^[A-Za-z0-9._@-]+$"
-            }
           }
         ],
         "requestBody": {
