@@ -26,7 +26,7 @@ final class NpmPackageFileExtractionService
         private ContentAddressedFilesystemStore $store,
         private NpmTarballValidator $validator,
         string $quarantineRoot,
-        private $scanner
+        callable $scanner
     ) {
         if($quarantineRoot==='' || str_contains($quarantineRoot,"\0") || !is_callable($scanner)) {
             throw new RuntimeException('Invalid npm file extraction configuration.');
