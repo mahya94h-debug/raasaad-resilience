@@ -1375,6 +1375,65 @@
           }
         }
       }
+    },
+    "/npm/{package}@{version}/{filePath}": {
+      "get": {
+        "operationId": "getVerifiedNpmStaticPackageFile",
+        "tags": [
+          "CDN delivery"
+        ],
+        "description": "jsDelivr-compatible npm file route. package may be a scoped coordinate such as @scope/widget; filePath is a slash-delimited relative path and may include nested directories. Only individually rights-approved files from locally verified parent tarballs are served. No upstream fallback. HEAD and OPTIONS are also supported.",
+        "parameters": [
+          {
+            "name": "package",
+            "in": "path",
+            "required": true,
+            "allowReserved": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 214,
+              "pattern": "^(?:@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "pattern": "^(0|[1-9][0-9]*)\\\\.(0|[1-9][0-9]*)\\\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\\\+[0-9A-Za-z.-]+)?$"
+            }
+          },
+          {
+            "name": "filePath",
+            "in": "path",
+            "required": true,
+            "allowReserved": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified, individually approved static package file; delivered through the private object-store redirect."
+          },
+          "304": {
+            "description": "ETag matched; representation unchanged."
+          },
+          "404": {
+            "description": "Package file is not approved or not locally available."
+          },
+          "421": {
+            "description": "CDN hostname required."
+          },
+          "503": {
+            "description": "Provider disabled or local object failed integrity verification."
+          }
+        }
+      }
     }
   },
   "components": {

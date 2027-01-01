@@ -101,7 +101,8 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [x] Add bounded streaming npm tarball fetch and gzip/tar structural validation primitives (no automatic downloads).
 - [x] Add an opt-in callback-based npm package file extraction primitive using random private quarantine files, revalidation, PAX/GNU long-name support and guaranteed temp cleanup.
 - [x] Add independent operator rights review for extracted npm static files, including file-level license evidence, attribution, deny/revoke and audit.
-- [ ] Publish approved npm static files through immutable jsDelivr-compatible URLs with parent-rights revalidation and local-only object delivery.
+- [x] Publish individually approved npm static files through immutable jsDelivr-compatible URLs with parent-rights revalidation, private object verification and bounded revocation-aware caching.
+- [ ] Add npm package-file availability inventory, dependency-graph closure reporting and npm CLI outage integration tests.
 - [x] Integrate safe extraction with private content-addressed storage, per-file scanning, strict package/global quotas and rights-pending file records; no public delivery.
 - [ ] Add file-level rights review and local jsDelivr-compatible static-file URLs.
 - [x] Add operator-gated npm tarball ingestion with strong SRI verification, package-manifest identity binding, fail-closed ClamAV scanning and private SHA-256 object storage; public npm registry delivery remains pending.

@@ -110,6 +110,8 @@ final class NpmPackageFileExtractionService
             $packageBytes=(int)$packageUsage['bytes'];
             $quotaReached=false;
 
+            $canonicalPackage=(string)$parent['namespace']!==''?
+                (string)$parent['namespace'].'/'.(string)$parent['package_name']:(string)$parent['package_name'];
             $this->validator->extractFiles(
                 $archivePath,
                 $this->quarantineRoot,
@@ -189,7 +191,7 @@ final class NpmPackageFileExtractionService
                           :engine,:scanner_version,'pending','pending_rights_review',:created,:updated)"
                     );
                     $insert->execute([
-                        'id'=>$id,'parent'=>$artifactId,'package'=>$parent['package_name'],'version'=>$parent['version'],
+                        'id'=>$id,'parent'=>$artifactId,'package'=>((string)$parent['namespace']!==''?(string)$parent['namespace'].'/':'').(string)$parent['package_name'],'version'=>$parent['version'],
                         'path'=>$relativePath,'sha'=>$sha,'object'=>$sha,'bytes'=>$size,'mime'=>$mediaType,
                         'sri256'=>$this->sri('sha256',$temporary),'sri384'=>$this->sri('sha384',$temporary),
                         'sri512'=>$this->sri('sha512',$temporary),'engine'=>$scan['engine'],
@@ -198,7 +200,7 @@ final class NpmPackageFileExtractionService
                     $packageFiles++;$packageBytes+=$size;$globalBytes+=$size;
                     $counters['files_stored']++;$counters['bytes_stored']+=$size;
                 },
-                (string)$parent['package_name'],
+                $canonicalPackage,
                 (string)$parent['version']
             );
 
@@ -257,7 +259,7 @@ final class NpmPackageFileExtractionService
     private function loadEligibleParent(string $artifactId): ?array
     {
         $stmt=$this->db->prepare(
-            "SELECT a.id,a.package_name,a.version,a.sha256,a.object_key,a.byte_size,a.state,a.redistribution_status,
+            "SELECT a.id,a.namespace,a.package_name,a.version,a.sha256,a.object_key,a.byte_size,a.state,a.redistribution_status,
                     a.license_id,a.license_evidence_uri,a.source_uri,p.policy_revision,p.enabled
              FROM resilience_cdn_artifacts a
              JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id
@@ -274,7 +276,7 @@ final class NpmPackageFileExtractionService
     {
         $fresh=$this->loadEligibleParent($artifactId);
         if(!$fresh) return false;
-        foreach(['package_name','version','sha256','object_key','byte_size','license_id','license_evidence_uri','source_uri','policy_revision'] as $field) {
+        foreach(['namespace','package_name','version','sha256','object_key','byte_size','license_id','license_evidence_uri','source_uri','policy_revision'] as $field) {
             if(!hash_equals((string)($original[$field]??''),(string)($fresh[$field]??''))) return false;
         }
         return true;
@@ -284,7 +286,7 @@ final class NpmPackageFileExtractionService
     {
         if($original===null) return;
         $query=$this->db->prepare(
-            "SELECT a.state,a.redistribution_status,a.package_name,a.version,a.sha256,a.object_key,a.license_id,
+            "SELECT a.state,a.redistribution_status,a.namespace,a.package_name,a.version,a.sha256,a.object_key,a.license_id,
                     a.license_evidence_uri,a.source_uri,p.policy_revision,p.enabled
              FROM resilience_cdn_artifacts a JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id
              WHERE a.id=:id"
@@ -294,7 +296,7 @@ final class NpmPackageFileExtractionService
         if(!$current) return;
         $rightsValid=$current['state']==='available_verified' && $current['redistribution_status']==='approved';
         $metadataChanged=false;
-        foreach(['package_name','version','sha256','object_key','license_id','license_evidence_uri','source_uri','policy_revision'] as $field) {
+        foreach(['namespace','package_name','version','sha256','object_key','license_id','license_evidence_uri','source_uri','policy_revision'] as $field) {
             if(!hash_equals((string)($original[$field]??''),(string)($current[$field]??''))) $metadataChanged=true;
         }
         if($rightsValid && !$metadataChanged) return;

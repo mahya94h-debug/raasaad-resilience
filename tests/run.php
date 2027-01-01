@@ -208,6 +208,9 @@ npmPackageFileExtractionTests($pdo);
 require __DIR__ . '/npm_package_file_review_test.php';
 npmPackageFileReviewTests($pdo);
 
+require __DIR__ . '/npm_package_file_delivery_test.php';
+npmPackageFileDeliveryTests($pdo);
+
 require __DIR__ . '/npm_registry_read_test.php';
 npmRegistryReadTests($pdo);
 

@@ -45,19 +45,21 @@ function npmPackageFileExtractionTests(PDO $pdo): void
          (id,provider_id,namespace,package_name,version,path,immutable_ref,source_uri,license_id,
           license_evidence_uri,attribution_text,redistribution_status,state,media_type,byte_size,sha256,object_key,
           retrieved_at,verified_at,created_at,updated_at)
-         VALUES (:id,'npm','',:package,'1.0.0','package.tgz','1.0.0',
+         VALUES (:id,'npm',:namespace,:package,'1.0.0','package.tgz','1.0.0',
           'https://registry.npmjs.org/:package/-/:package-1.0.0.tgz','MIT',
           'https://opensource.org/license/mit/','Parent package license reviewed.',
           'approved','available_verified','application/gzip',:bytes,:sha,:object,:now,:now,:now,:now)"
     );
     $createParent=static function(string $package,string $id,string $suffix) use ($makeArchive,$store,$insertParent):array {
+        $namespace=str_starts_with($package,'@')?explode('/',$package,2)[0]:'';
+        $packageName=str_starts_with($package,'@')?explode('/',$package,2)[1]:$package;
         [$archive,$archiveBytes]=$makeArchive($package,$suffix);
         $stream=fopen($archive,'rb');
         $object=$store->putStream($stream,104857600);
         fclose($stream);
         $now=gmdate('c');
         $insertParent->execute([
-            'id'=>$id,'package'=>$package,'bytes'=>$object['bytes'],'sha'=>$object['sha256'],
+            'id'=>$id,'namespace'=>$namespace,'package'=>$packageName,'bytes'=>$object['bytes'],'sha'=>$object['sha256'],
             'object'=>$object['sha256'],'now'=>$now,
         ]);
         return [$archive,$object];
@@ -94,6 +96,15 @@ function npmPackageFileExtractionTests(PDO $pdo): void
         throw new RuntimeException('completed npm package extraction must be idempotent.');
     }
 
+    $scopedId='66000000-0000-4000-8000-000000000003';
+    [$scopedArchive]=$createParent('@scope/scoped-widget',$scopedId,'scoped');
+    $scopedResult=$service->extract($scopedId);
+    $scopedFile=$pdo->prepare('SELECT package_name FROM resilience_npm_package_files WHERE parent_artifact_id=:id LIMIT 1');
+    $scopedFile->execute(['id'=>$scopedId]);
+    if($scopedResult['status']!=='completed' || $scopedFile->fetchColumn()!=='@scope/scoped-widget') {
+        throw new RuntimeException('scoped npm package file candidates must preserve the complete @scope/package coordinate.');
+    }
+
     $badId='66000000-0000-4000-8000-000000000002';
     [$badArchive]=$createParent('widget-infected',$badId,'bad');
     $scanCount=0;
@@ -121,8 +132,8 @@ function npmPackageFileExtractionTests(PDO $pdo): void
         throw new RuntimeException('files extracted before an infected member must also be quarantined.');
     }
 
-    $ids=[$goodId,$badId];
-    $marks='?,?';
+    $ids=[$goodId,$badId,$scopedId];
+    $marks='?,?,?';
     $pdo->prepare('DELETE FROM resilience_cdn_audit_events WHERE artifact_id IN ('.$marks.')')->execute($ids);
     $pdo->prepare('DELETE FROM resilience_npm_package_files WHERE parent_artifact_id IN ('.$marks.')')->execute($ids);
     $pdo->prepare('DELETE FROM resilience_npm_package_extraction_runs WHERE parent_artifact_id IN ('.$marks.')')->execute($ids);

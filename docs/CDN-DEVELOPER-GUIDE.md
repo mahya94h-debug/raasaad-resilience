@@ -23,6 +23,22 @@ registry=https://cdn.raasaad.ir/npm/
 
 Always copy the exact URL and SRI value from the live RaaSaaD catalog. The examples above must not be copied as-is unless those exact artifacts appear as verified in the catalog.
 
+## npm static package files
+
+When an extracted package file has its own rights approval and the parent package remains verified, use the exact npm coordinate:
+
+```html
+<script src="https://cdn.raasaad.ir/npm/lodash@4.17.21/lodash.min.js"></script>
+```
+
+Scoped packages retain their complete name:
+
+```html
+<script src="https://cdn.raasaad.ir/npm/@scope/widget@1.2.3/dist/index.js"></script>
+```
+
+These URLs are available only for files individually approved and present in RaaSaaD's private object store. The route has no upstream fallback and uses a short cache lifetime to propagate rights revocation. Check availability with a request before migrating a production site; a package tarball being mirrored does not mean every extracted file is approved.
+
 ## Google Fonts local stylesheet
 
 After explicit family discovery, license review and verification of every requested WOFF2 face, use the generated local stylesheet URL. The CSS hash is returned by the operator discovery command:
