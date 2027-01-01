@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Raasaad\Resilience\EpubArchiveValidator;
 use Raasaad\Resilience\EpubTextExtractor;
-use ZipArchive;
 
 function epubTextExtractorTests(): void
 {
