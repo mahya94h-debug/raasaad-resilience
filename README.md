@@ -29,14 +29,18 @@ Keep important, lawfully accessible digital knowledge available during outages, 
 ## Repository layout
 
 - `api/` — versioned OpenAPI contract
-- `src/`, `public/`, `database/` — internal PHP control-plane prototype
-- `tests/` — API contract and integration tests
+- `src/`, `public/`, `database/` — internal PHP control-plane and archive primitives
+- `bin/` — one-shot worker, robots refresh, object audit, CDXJ rebuild and WARC restore commands
+- `deploy/` — hardened systemd templates and environment examples (not installed in production)
+- `tests/` — API contract, integration, storage, WARC, CDXJ and restore tests
 - `docs/` — architecture, threat model, operations and roadmap
 - `.github/workflows/` — CI checks
 
 ## Current maturity
 
-**Internal prototype only; not production-ready.** The service can register sources, verify a tenant's domain through a one-time DNS TXT challenge, review source approval/pause/rejection decisions through a separately credentialed operator API with an append-only audit trail, enqueue idempotent capture requests, and hand approved jobs to separately authenticated workers through expiring leases with stale-token protection and bounded retries. It includes a conservative public-IP classifier for a future SSRF-safe fetcher, but does not resolve or fetch pages, execute a worker, expose a RaaSaaD user portal, or perform website backups/restores. Do not send customer data, secrets, or real backups to this repository. Do not expose its API publicly.
+**Internal prototype only; not production-ready.** Implemented capabilities include authenticated source registration and operator review, tenant DNS ownership challenges, idempotent capture jobs and bounded worker leases, shared per-source rate scheduling with robots policy enforcement, a DNS-pinned HTTPS fetcher, a one-shot capture worker, WARC 1.1 response records, private SHA-256 content-addressed storage, read-only integrity audit, strict WARC verification, rebuildable private CDXJ indexing, scheduled robots refresh templates and a private single-object restore drill.
+
+The systemd units are prepared but not installed or running in production. The repository does not yet provide a customer portal inside RaaSaaD, safe archive-serving endpoints, malware scanning/quarantine, retention and takedown lifecycle, encrypted tenant backups, full website/database restore, independent replicas, offline recovery bundles or a production deployment. Do not send customer data, secrets, or real backups to this prototype. Do not expose its API or object store publicly.
 
 ## Development
 
