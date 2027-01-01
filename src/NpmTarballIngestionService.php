@@ -146,12 +146,14 @@ final class NpmTarballIngestionService
             try {
                 // Re-read rights and provider state in the publication transaction.
                 $fresh = $this->loadEligibleArtifact($artifactId);
-                if (!$fresh ||
-                    !hash_equals((string) $artifact['source_uri'], (string) $fresh['source_uri']) ||
-                    !hash_equals((string) ($artifact['sri_sha256'] ?? ''), (string) ($fresh['sri_sha256'] ?? '')) ||
-                    !hash_equals((string) ($artifact['sri_sha384'] ?? ''), (string) ($fresh['sri_sha384'] ?? '')) ||
-                    !hash_equals((string) ($artifact['sri_sha512'] ?? ''), (string) ($fresh['sri_sha512'] ?? ''))) {
-                    throw new RuntimeException('npm rights, provider status or immutable upstream metadata changed during ingestion.');
+                if (!$fresh) {
+                    throw new RuntimeException('npm rights or provider eligibility changed during ingestion.');
+                }
+                foreach (['source_uri','package_name','version','license_id','license_evidence_uri',
+                    'sri_sha256','sri_sha384','sri_sha512','policy_revision'] as $field) {
+                    if (!hash_equals((string) ($artifact[$field] ?? ''), (string) ($fresh[$field] ?? ''))) {
+                        throw new RuntimeException('npm rights evidence, provider policy or immutable package metadata changed during ingestion.');
+                    }
                 }
                 $update = $this->db->prepare(
                     "UPDATE resilience_cdn_artifacts
@@ -160,9 +162,14 @@ final class NpmTarballIngestionService
                          sri_sha512=:computed512,retrieved_at=:retrieved,verified_at=:verified,updated_at=:updated
                      WHERE id=:id AND provider_id='npm' AND state='eligible_pending_ingestion'
                        AND redistribution_status='approved' AND license_evidence_uri IS NOT NULL
-                       AND source_uri=:source AND EXISTS (
+                       AND source_uri=:source AND package_name=:package AND version=:version
+                       AND license_id=:license AND license_evidence_uri=:evidence
+                       AND COALESCE(sri_sha256,'')=:expected256
+                       AND COALESCE(sri_sha384,'')=:expected384
+                       AND COALESCE(sri_sha512,'')=:expected512
+                       AND EXISTS (
                          SELECT 1 FROM resilience_cdn_providers p
-                         WHERE p.provider_id='npm' AND p.enabled=1
+                         WHERE p.provider_id='npm' AND p.enabled=1 AND p.policy_revision=:policy_revision
                        )"
                 );
                 $update->execute([
@@ -171,7 +178,13 @@ final class NpmTarballIngestionService
                     'computed384'=>$this->sri('sha384', $temporary),
                     'computed512'=>$this->sri('sha512', $temporary),
                     'retrieved'=>$now,'verified'=>$now,'updated'=>$now,'id'=>$artifactId,
-                    'source'=>$artifact['source_uri'],
+                    'source'=>$artifact['source_uri'],'package'=>$artifact['package_name'],
+                    'version'=>$artifact['version'],'license'=>$artifact['license_id'],
+                    'evidence'=>$artifact['license_evidence_uri'],
+                    'expected256'=>$artifact['sri_sha256'] ?? '',
+                    'expected384'=>$artifact['sri_sha384'] ?? '',
+                    'expected512'=>$artifact['sri_sha512'] ?? '',
+                    'policy_revision'=>$artifact['policy_revision'],
                 ]);
                 if ($update->rowCount() !== 1) {
                     throw new RuntimeException('npm rights or artifact state changed before publication.');
@@ -210,7 +223,7 @@ final class NpmTarballIngestionService
     {
         $stmt = $this->db->prepare(
             "SELECT a.id,a.provider_id,a.package_name,a.version,a.source_uri,a.redistribution_status,
-                    a.state,a.license_id,a.license_evidence_uri,a.sri_sha256,a.sri_sha384,a.sri_sha512
+                    a.state,a.license_id,a.license_evidence_uri,a.sri_sha256,a.sri_sha384,a.sri_sha512,p.policy_revision
              FROM resilience_cdn_artifacts a
              JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id
              WHERE a.id=:id AND a.provider_id='npm' AND a.state='eligible_pending_ingestion'
