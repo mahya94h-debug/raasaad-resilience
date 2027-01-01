@@ -46,6 +46,12 @@ A private PDF intake service is implemented for approved catalog records. It acc
 
 This is an internal library primitive, not an upload API or public serving endpoint. A clean scan does not establish copyright permission, document safety, or permission to serve. Objects remain private; PDF parsing, active-content sanitization, EPUB/ZIP intake, OCR, extraction, public access, takedown and retention remain separate gates. Production must provision and monitor ClamAV and configure its socket before enabling any worker that invokes this service.
 
+## EPUB container validation foundation
+
+A bounded, non-extracting EPUB validator now checks ZIP readability, the required first uncompressed `mimetype` entry, member count, per-member and aggregate expanded-size ceilings, compression ratios, duplicate/case-colliding names, traversal/absolute/ambiguous paths, and Unix symbolic links. It parses `META-INF/container.xml` with network access disabled and rejects DTD/entity declarations, then checks the referenced package document for the required package/metadata/manifest/spine structure. No archive member is extracted to the filesystem.
+
+This is structural container validation only. It is not malware scanning, active-content sanitization, EPUB rendering, rights approval, or permission to serve. The EPUB still needs the scanner gate and a separate safe-content policy before private publication or any user access.
+
 ## Remaining library work
 
 1. Implement bounded, provider-specific Open Library and Crossref connector adapters with retry/backoff, rate limits and provenance preservation.
