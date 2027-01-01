@@ -58,6 +58,14 @@ class ArchiveContractTests(unittest.TestCase):
             {'approve', 'reject', 'pause', 'resume'}
         )
 
+    def test_robots_policy_ingestion_uses_operator_credentials_and_strict_payload(self):
+        operation = SPEC['paths']['/v1/operator/sources/{sourceId}/robots-policy']['post']
+        self.assertIn('operatorBearer', operation['security'][0])
+        schema = operation['requestBody']['content']['application/json']['schema']
+        self.assertFalse(schema['additionalProperties'])
+        self.assertEqual(schema['properties']['robotsTxt']['maxLength'], 12000)
+        self.assertEqual(set(schema['properties']['fetchStatus']['enum']), {'available', 'unavailable'})
+
     def test_worker_lease_endpoints_use_dedicated_credentials(self):
         claim = SPEC['paths']['/v1/worker/captures/claim']['post']
         complete = SPEC['paths']['/v1/worker/captures/{captureId}/complete']['post']
