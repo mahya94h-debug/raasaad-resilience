@@ -58,6 +58,26 @@ class ArchiveContractTests(unittest.TestCase):
             {'approve', 'reject', 'pause', 'resume'}
         )
 
+    def test_worker_lease_endpoints_use_dedicated_credentials(self):
+        claim = SPEC['paths']['/v1/worker/captures/claim']['post']
+        complete = SPEC['paths']['/v1/worker/captures/{captureId}/complete']['post']
+        fail = SPEC['paths']['/v1/worker/captures/{captureId}/fail']['post']
+        for operation in (claim, complete, fail):
+            self.assertIn('workerBearer', operation['security'][0])
+        self.assertEqual(
+            claim['requestBody']['content']['application/json']['schema']['properties']['leaseSeconds']['minimum'],
+            30
+        )
+        self.assertEqual(
+            complete['requestBody']['content']['application/json']['schema']['required'],
+            ['leaseToken', 'sha256']
+        )
+        self.assertEqual(
+            fail['requestBody']['content']['application/json']['schema']['required'],
+            ['leaseToken', 'errorCode']
+        )
+        self.assertEqual(SPEC['components']['securitySchemes']['workerBearer']['bearerFormat'], 'dedicated worker credential')
+
     def test_source_requires_rights_and_policy(self):
         schema = SPEC['components']['schemas']['SourceCreate']
         self.assertIn('rightsBasis', schema['required'])

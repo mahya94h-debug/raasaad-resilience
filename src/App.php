@@ -83,7 +83,8 @@ final class App
                 return $this->response(413, ['error' => 'payload_too_large']);
             }
             $operatorRoute = str_starts_with($path, '/v1/operator/');
-            if (!$operatorRoute && !$this->authorized($headers)) {
+            $workerRoute = str_starts_with($path, '/v1/worker/');
+            if (!$operatorRoute && !$workerRoute && !$this->authorized($headers)) {
                 return $this->response(401, ['error' => 'unauthorized']);
             }
 
@@ -104,6 +105,18 @@ final class App
             }
             if ($method === 'POST' && preg_match('#^/v1/operator/sources/([0-9a-f-]{36})/decision$#iD', $path, $match)) {
                 return (new SourceReviewService($this->db))->decide($match[1], $rawBody, $headers);
+            }
+            if ($workerRoute) {
+                $worker = new CaptureLeaseService($this->db);
+                if ($method === 'POST' && $path === '/v1/worker/captures/claim') {
+                    return $worker->claim($headers, $rawBody);
+                }
+                if ($method === 'POST' && preg_match('#^/v1/worker/captures/([0-9a-f-]{36})/complete$#iD', $path, $match)) {
+                    return $worker->complete($match[1], $headers, $rawBody);
+                }
+                if ($method === 'POST' && preg_match('#^/v1/worker/captures/([0-9a-f-]{36})/fail$#iD', $path, $match)) {
+                    return $worker->fail($match[1], $headers, $rawBody);
+                }
             }
             if ($method === 'POST' && $path === '/v1/sources') {
                 return $this->registerSource($rawBody);

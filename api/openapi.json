@@ -494,6 +494,231 @@
           }
         }
       }
+    },
+    "/v1/worker/captures/claim": {
+      "post": {
+        "operationId": "claimCaptureLease",
+        "tags": [
+          "Capture workers"
+        ],
+        "security": [
+          {
+            "workerBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "leaseSeconds": {
+                    "type": "integer",
+                    "minimum": 30,
+                    "maximum": 900,
+                    "default": 300
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One capture lease; includes a one-time lease token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "sourceId",
+                    "host",
+                    "path",
+                    "attempt",
+                    "leaseToken",
+                    "leaseExpiresAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "sourceId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "host": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "tenantId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "attempt": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "leaseToken": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "leaseExpiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No eligible capture is currently available"
+          },
+          "401": {
+            "description": "Worker authentication required"
+          },
+          "409": {
+            "description": "Concurrent claim race; retry"
+          },
+          "422": {
+            "description": "Invalid lease request"
+          }
+        }
+      }
+    },
+    "/v1/worker/captures/{captureId}/complete": {
+      "post": {
+        "operationId": "completeCaptureLease",
+        "tags": [
+          "Capture workers"
+        ],
+        "security": [
+          {
+            "workerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "captureId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "leaseToken",
+                  "sha256"
+                ],
+                "properties": {
+                  "leaseToken": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Capture marked stored with verified-format digest"
+          },
+          "401": {
+            "description": "Worker authentication required"
+          },
+          "409": {
+            "description": "Lease expired, stale or source paused"
+          },
+          "422": {
+            "description": "Invalid completion payload"
+          }
+        }
+      }
+    },
+    "/v1/worker/captures/{captureId}/fail": {
+      "post": {
+        "operationId": "failCaptureLease",
+        "tags": [
+          "Capture workers"
+        ],
+        "security": [
+          {
+            "workerBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "captureId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "leaseToken",
+                  "errorCode"
+                ],
+                "properties": {
+                  "leaseToken": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "errorCode": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{2,63}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lease released for retry or capture terminally failed after five attempts"
+          },
+          "401": {
+            "description": "Worker authentication required"
+          },
+          "409": {
+            "description": "Lease expired, stale or source paused"
+          },
+          "422": {
+            "description": "Invalid failure payload"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -507,6 +732,11 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "dedicated operator credential"
+      },
+      "workerBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "dedicated worker credential"
       }
     },
     "schemas": {

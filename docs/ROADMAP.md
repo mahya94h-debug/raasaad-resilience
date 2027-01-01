@@ -16,7 +16,7 @@
 - [ ] Crawl policy, robots and rate-limit enforcement in the worker.
 - [ ] Safe fetcher with SSRF and redirect protections.
 - [ ] WARC/WACZ-compatible capture, provenance manifest and SHA-256 integrity.
-- [ ] Object storage, deduplication and resumable worker execution.
+- [x] Capture worker lease, stale-token protection and bounded retry lifecycle.\n- [ ] Object integration, deduplication and resumable byte transfer.
 - [ ] Snapshot viewer inside RaaSaaD (not GitHub).
 - [ ] Retention and rights-management workflow.
 
