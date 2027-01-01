@@ -1,0 +1,11 @@
+[Unit]
+Description=Schedule RaaSaaD Resilience robots policy refresh
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=10m
+Persistent=true
+Unit=raasaad-resilience-robots.service
+
+[Install]
+WantedBy=timers.target
