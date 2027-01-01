@@ -45,7 +45,7 @@ Submit exact coordinates from the offline audit report:
 }
 ~~~
 
-POST this body to https://cdn.raasaad.ir/v1/cdn/availability. Only entries with available=true include a usable local URL and SHA-256/SHA-384/SHA-512 SRI. An absent, disabled, rights-pending or unverified file never receives a URL.
+POST this body to https://cdn.raasaad.ir/v1/cdn/availability. Only entries with available=true include a usable local URL and SHA-256/SHA-384/SHA-512 SRI. An absent, disabled, rights-pending or unverified file never receives a URL. If an exact older library version has not yet been discovered, an operator may explicitly sync it with `php bin/sync-cdnjs-version-once.php --library=jquery --version=1.12.4`; this creates rights-pending metadata candidates and never downloads or publishes the asset.
 
 ## npm static package files
 
