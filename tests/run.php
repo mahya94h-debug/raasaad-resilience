@@ -165,6 +165,9 @@ require __DIR__ . '/source_rate_slot_test.php';
 sourceRateSlotTests($pdo, $app, $auth);
 
 require __DIR__ . '/robots_refresh_test.php';
+
+require __DIR__ . '/library_catalog_test.php';
+libraryCatalogTests($pdo, $app, $auth);
 robotsRefreshTests($pdo, $app, $auth);
 
 echo "Control-plane integration tests passed.\n";

@@ -1,0 +1,52 @@
+# Digital library catalog ingestion
+
+## Scope
+
+The first digital-library slice is a private, metadata-only intake API. It does not download, store, index, preview or serve book/document files. End users will discover approved material through RaaSaaD, not GitHub or this internal control-plane API.
+
+## Provider allowlist
+
+Set `RESILIENCE_LIBRARY_PROVIDERS` to a comma-separated allowlist of connector identifiers, for example:
+
+```sh
+RESILIENCE_LIBRARY_PROVIDERS=openlibrary,crossref
+```
+
+The default is empty (fail closed). This setting does not itself fetch data from a provider; a separately implemented connector must retrieve provider metadata and submit normalized records to the internal API. Do not treat provider metadata as proof of publication rights.
+
+## Ingestion
+
+`POST /v1/library/catalog-items` requires the service bearer credential and accepts only a strict JSON metadata object:
+
+- Provider identifier and stable provider-specific external ID.
+- Title, optional subtitle/description, creators, subjects, language and publication year.
+- Optional ISBN-10, ISBN-13 and DOI; ISBN checksums and DOI syntax are validated.
+- Rights basis: `public_domain`, `open_license` or `explicit_authorization`.
+- Rights evidence text, HTTPS source provenance URL and optional HTTPS rights evidence URL.
+- For `open_license`, a license ID from the explicit allowlist: CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0, PDDL-1.0, ODC-BY-1.0 or ODbL-1.0.
+- For `explicit_authorization`, a rights evidence URL is mandatory.
+
+HTTP URLs, non-HTTPS provenance, URL credentials, non-default ports, fragments, unapproved providers, unknown licenses, invalid identifiers and unknown payload fields are rejected. The endpoint accepts metadata only; it has no file, binary, arbitrary content URL or remote-fetch field.
+
+## Idempotency and review
+
+The stable key is `provider + externalId`. A canonical normalized metadata representation is SHA-256 fingerprinted. Repeated identical submissions return the existing record. A changed record is updated and returned to `pending_review`; a previously approved or rejected record cannot silently retain its old decision after provider metadata changes.
+
+New records always enter `pending_review`. A separate `RESILIENCE_OPERATOR_TOKEN` is required to inspect `GET /v1/operator/library/review-queue` and decide `POST /v1/operator/library/catalog-items/{itemId}/decision`. Only approve/reject decisions are accepted, each with a meaningful reason and an audit event. The service credential cannot perform operator review.
+
+An approval is an internal metadata review decision, not a legal opinion or automatic permission to redistribute a file. Reviewers must verify the license/rights evidence and provenance for the specific edition and file before any binary ingestion is authorized.
+
+## Storage and privacy boundary
+
+The catalog stores bibliographic metadata, provider identity, rights evidence, source URLs, identifiers, review state and metadata digest. It does not store book bytes, private credentials, provider API keys or personal reader data. No public catalog listing or content-serving endpoint is added by this change.
+
+## Remaining library work
+
+1. Implement bounded, provider-specific Open Library and Crossref connector adapters with retry/backoff, rate limits and provenance preservation.
+2. Add file acquisition only for approved records and authorized/open editions.
+3. Validate file signatures, MIME type, size, archive expansion and document structure; quarantine untrusted files and scan them before extraction or indexing.
+4. Add safe PDF/EPUB parsing, OCR/text extraction, language detection and normalized full-text metadata.
+5. Add tenant/user-facing search and rights-aware display through RaaSaaD.
+6. Implement takedown, license re-evaluation, retention and deletion workflows.
+
+Do not expose original files or extracted text until malware scanning, authorization, takedown and safe-serving controls have been implemented and reviewed.
