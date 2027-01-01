@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Raasaad\\Resilience\\NpmReplicationConnector;
-use Raasaad\\Resilience\\NpmReplicationSyncService;
-use Raasaad\\Resilience\\SafeHttpFetcher;
+use Raasaad\Resilience\NpmReplicationConnector;
+use Raasaad\Resilience\NpmReplicationSyncService;
+use Raasaad\Resilience\SafeHttpFetcher;
 
 function npmReplicationTests(PDO $pdo): void
 {
