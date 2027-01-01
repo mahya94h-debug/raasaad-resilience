@@ -155,6 +155,9 @@ publicAddressPolicyTests();
 require __DIR__ . '/safe_http_fetcher_test.php';
 safeHttpFetcherTests();
 
+require __DIR__ . '/capture_worker_test.php';
+captureWorkerTests();
+
 require __DIR__ . '/source_rate_slot_test.php';
 sourceRateSlotTests($pdo, $app, $auth);
 

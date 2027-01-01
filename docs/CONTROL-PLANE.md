@@ -53,3 +53,16 @@ The configured root must be outside every web-served document root and writable 
 - Robots policy ingestion is available through a dedicated operator-authenticated endpoint for an already-fetched document. Required-robots sources fail closed until an available policy is ingested; the endpoint stores the bounded document, its digest and check time, and parsed crawl delay. Worker claims are blocked until required policy is available, and queued paths disallowed by the stored rules are rejected before leasing. Network retrieval, DNS pinning, redirect validation and bounded cache refresh remain responsibilities of the future SSRF-safe fetcher.
 - No user-facing RaaSaaD integration, malware scanning, WARC writer, retention worker or restore workflow exists yet. The DNS claim API is internal and must only be called by RaaSaaD after authenticating the user and binding tenantId to that user's immutable account ID.
 - Do not expose this service publicly or store customer backups in it.
+
+
+## One-shot capture worker
+
+The repository now includes a one-lease worker command at `php bin/worker-once.php`. It claims at most one lease, fetches the approved host/path through `SafeHttpFetcher`, writes bytes to the private content-addressed store, and acknowledges the SHA-256 digest. Fetch/storage failures are reported through the lease failure endpoint using bounded error codes. A lost completion response leaves the immutable object in place; a later retry deduplicates by digest.
+
+Required worker environment:
+
+- `RESILIENCE_CONTROL_PLANE_URL`: HTTPS origin of the private control plane (port 443).
+- `RESILIENCE_WORKER_TOKEN`: dedicated worker credential, distinct from service and operator credentials.
+- `RESILIENCE_OBJECT_STORE_ROOT`: private writable object-store directory outside all web document roots.
+
+The command is intentionally one-shot so a service manager can supervise/restart it and apply process-level resource limits. It does not configure firewall rules, create a systemd unit, scan malware, serve archived content or deploy itself. Keep worker egress restricted to the control-plane endpoint and public HTTPS destinations; the network firewall remains an independent SSRF control.
