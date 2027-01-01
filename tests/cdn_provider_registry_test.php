@@ -33,6 +33,14 @@ function cdnProviderRegistryTests(PDO $pdo): void
     $enabled = $pdo->query('SELECT COUNT(*) FROM resilience_cdn_providers WHERE enabled = 1')->fetchColumn();
     check((int) $enabled === 0, 'no upstream provider may be enabled by default');
 
+    $invalidPublishRejected = false;
+    try {
+        $pdo->exec("INSERT INTO resilience_cdn_artifacts (id,provider_id,namespace,package_name,version,path,immutable_ref,source_uri,redistribution_status,state,created_at,updated_at) VALUES ('00000000-0000-4000-8000-000000000001','cdnjs','','jquery','3.7.1','/jquery.min.js','3.7.1','https://cdnjs.cloudflare.com/jquery.min.js','approved','available_verified',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)");
+    } catch (PDOException) {
+        $invalidPublishRejected = true;
+    }
+    check($invalidPublishRejected, 'verified artifacts must require digest, object binding, byte size, verification time and rights evidence');
+
     foreach (['resilience_cdn_providers','resilience_cdn_artifacts','resilience_cdn_provider_sync_state','resilience_cdn_ingestion_jobs','resilience_cdn_audit_events'] as $table) {
         $pdo->query('SELECT 1 FROM ' . $table . ' LIMIT 1');
     }
