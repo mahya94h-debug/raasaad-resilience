@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/bootstrap.php';
 
-use Raasaad\\Resilience\\App;
-use Raasaad\\Resilience\\CdnjsCatalogConnector;
-use Raasaad\\Resilience\\CdnjsCatalogSyncService;
-use Raasaad\\Resilience\\SafeHttpFetcher;
+use Raasaad\Resilience\App;
+use Raasaad\Resilience\CdnjsCatalogConnector;
+use Raasaad\Resilience\CdnjsCatalogSyncService;
+use Raasaad\Resilience\SafeHttpFetcher;
 
 try {
     $limit = 10;
