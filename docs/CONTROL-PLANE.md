@@ -1,6 +1,6 @@
 # Control-plane development
 
-This is an internal service prototype. It is not a public-facing archive and does not fetch remote pages.
+This is an internal service prototype, not a public-facing archive. The control plane itself does not fetch remote pages; the separate one-shot worker fetches only approved source/path pairs through the pinned HTTPS fetcher.
 
 ## Requirements
 
@@ -38,22 +38,23 @@ Service, operator and worker routes use separate bearer credentials: `RESILIENCE
 
 ## Worker lease lifecycle
 
-Workers claim one active-source capture for a bounded 30–900 second lease. Claims reserve a shared per-source request slot using the stricter of the source's configured maximum requests per minute and its stored robots crawl-delay policy (0–300 seconds), so concurrent workers cannot independently exceed the source-level schedule. The robots delay is trusted control-plane state; it is not accepted from worker claim payloads. Only a SHA-256 hash of the random lease token is stored. Expired leases can be reclaimed, stale tokens cannot complete or fail a reclaimed job, and failures are retried up to five attempts. A source paused during a lease cannot be completed; the lease must expire or be abandoned and the source must be resumed before another claim. The worker must independently verify the final bytes and persist them to approved private storage before calling completion. The API does not perform that storage operation.
+Workers claim one active-source capture for a bounded 30–900 second lease. Claims reserve a shared per-source request slot using the stricter of the source's configured maximum requests per minute and its stored robots crawl-delay policy (0–300 seconds), so concurrent workers cannot independently exceed the source-level schedule. The robots delay is trusted control-plane state; it is not accepted from worker claim payloads. Only a SHA-256 hash of the random lease token is stored. Expired leases can be reclaimed, stale tokens cannot complete or fail a reclaimed job, and failures are retried up to five attempts. A source paused during a lease cannot be completed; the lease must expire or be abandoned and the source must be resumed before another claim. The worker fetches through the SSRF-safe pinned HTTPS client, wraps the response in a WARC 1.1 response record, persists the complete record to private content-addressed storage, then completes the lease with the complete WARC object's SHA-256. The control-plane API does not store the object bytes.
 
 ## Private content-addressed storage primitive
 
 `ContentAddressedFilesystemStore` provides immutable SHA-256-addressed objects under a private filesystem root. Writes stream through a size limit into a temporary file, calculate the digest while writing, then atomically publish the object under a two-character shard directory. Duplicate bytes deduplicate to the same object. Reads verify the digest before returning a stream.
 
-The configured root must be outside every web-served document root and writable only by the dedicated service account. This primitive does not provide authorization, encryption at rest, malware scanning, retention/deletion policy, replication, or WARC packaging; callers must not expose object paths directly or serve unscanned content.
+The configured root must be outside every web-served document root and writable only by the dedicated service account. The storage primitive does not provide tenant authorization, encryption at rest, malware scanning, retention/deletion policy or replication. WARC packaging is performed by the capture worker; callers must not expose object paths directly or serve unscanned content.
 
 ## Current limitations
 
-- The pinned HTTPS fetcher and one-shot capture worker are implemented. The worker is not installed or supervised in production; no systemd unit or deployment is included.
+- The pinned HTTPS fetcher and one-shot capture worker are implemented. Hardened systemd templates are included for the worker and scheduled jobs, but they are not installed or running in production.
 - Source approval is intentionally an operator-controlled state transition; DNS ownership proof does not auto-approve capture. The TXT challenge is one-time, expires after 24 hours, and only its SHA-256 hash is stored.
-- Robots policy ingestion is available through a dedicated operator-authenticated endpoint. The pinned HTTPS fetcher and bounded scheduled refresh command can retrieve robots.txt and ingest the result with operator credentials. Required-robots sources fail closed until an available policy is ingested; queued paths disallowed by stored rules are rejected before leasing.
-- WARC 1.1 response records and private content-addressed storage are implemented. Request records, WARC indexes/CDX, malware scanning, safe object serving, retention/deletion, restore and user-facing RaaSaaD integration remain unimplemented. The DNS claim API is internal and must only be called by RaaSaaD after authenticating the user and binding tenantId to that user's immutable account ID.
-- Do not expose this service publicly or store customer backups in it.
-
+- Robots policy ingestion and bounded scheduled refresh are implemented. Required-robots sources fail closed until an available policy is ingested; queued paths disallowed by stored rules are rejected before leasing.
+- WARC 1.1 response records, strict WARC verification, private content-addressed storage, read-only integrity audit and rebuildable CDXJ index are implemented.
+- A private single-object payload extraction drill exists. It is not a full website/database restore, HTTP replay or permission to serve recovered content.
+- Request records, WACZ packaging, malware scanning, safe archive serving, retention/deletion, public takedown intake, tenant backup, full restore, independent replication and user-facing RaaSaaD integration remain unimplemented.
+- The DNS claim API is internal and must only be called by RaaSaaD after authenticating the user and binding tenantId to that user's immutable account ID. Do not expose this service publicly or store customer backups in it.
 
 ## One-shot capture worker
 
@@ -65,4 +66,4 @@ Required worker environment:
 - `RESILIENCE_WORKER_TOKEN`: dedicated worker credential, distinct from service and operator credentials.
 - `RESILIENCE_OBJECT_STORE_ROOT`: private writable object-store directory outside all web document roots.
 
-The command is intentionally one-shot so a service manager can supervise/restart it and apply process-level resource limits. It does not configure firewall rules, create a systemd unit, scan malware, serve archived content or deploy itself. Keep worker egress restricted to the control-plane endpoint and public HTTPS destinations; the network firewall remains an independent SSRF control.
+The command is intentionally one-shot so a service manager can supervise/restart it and apply process-level resource limits. It does not configure firewall rules, install systemd units, scan malware, serve archived content or deploy itself. Hardened systemd templates are provided under `deploy/systemd/` but are not installed in production. Keep worker egress restricted to the control-plane endpoint and public HTTPS destinations; the network firewall remains an independent SSRF control.
