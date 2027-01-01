@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Raasaad\\Resilience\\ContentAddressedFilesystemStore;
-use Raasaad\\Resilience\\EpubArchiveValidator;
-use Raasaad\\Resilience\\EpubTextExtractor;
-use Raasaad\\Resilience\\LibraryTextPersistenceService;
+use Raasaad\Resilience\ContentAddressedFilesystemStore;
+use Raasaad\Resilience\EpubArchiveValidator;
+use Raasaad\Resilience\EpubTextExtractor;
+use Raasaad\Resilience\LibraryTextPersistenceService;
 
 function libraryTextPersistenceTests(PDO $pdo): void
 {
@@ -37,7 +37,7 @@ function libraryTextPersistenceTests(PDO $pdo): void
     if ($first['documents']!==1 || $first['outbox_events']!==1 || $first['characters']<10) {
         throw new RuntimeException('EPUB extraction must persist one document and one indexing event.');
     }
-    $row=$pdo->prepare('SELECT text_content,script_hint,index_status,content_sha256 FROM resilience_library_text_documents WHERE file_id=:file');
+    $row=$pdo->prepare('SELECT id,text_content,script_hint,index_status,content_sha256 FROM resilience_library_text_documents WHERE file_id=:file');
     $row->execute(['file'=>$fileId]);
     $document=$row->fetch(PDO::FETCH_ASSOC);
     if (!$document || !str_contains($document['text_content'],'کتابخانهٔ رصد') ||
