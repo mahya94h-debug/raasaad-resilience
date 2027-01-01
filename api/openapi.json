@@ -1434,6 +1434,73 @@
           }
         }
       }
+    },
+    "/v1/cdn/npm/files/availability": {
+      "post": {
+        "operationId": "checkNpmStaticPackageFileAvailability",
+        "tags": [
+          "CDN catalog"
+        ],
+        "description": "Checks exact npm package/version/file coordinates and returns a local URL only for individually rights-approved files whose parent package remains approved and whose private object plus SHA-256/SHA-384/SHA-512 SRI values verify.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "files"
+                ],
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "package",
+                        "version",
+                        "path"
+                      ],
+                      "properties": {
+                        "package": {
+                          "type": "string",
+                          "maxLength": 214
+                        },
+                        "version": {
+                          "type": "string",
+                          "maxLength": 160
+                        },
+                        "path": {
+                          "type": "string",
+                          "maxLength": 1024
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-file availability; unavailable coordinates have available=false and url=null."
+          },
+          "421": {
+            "description": "CDN hostname required."
+          },
+          "422": {
+            "description": "Invalid request or unsafe package-file coordinate."
+          },
+          "503": {
+            "description": "npm provider disabled or object store unavailable."
+          }
+        }
+      }
     }
   },
   "components": {

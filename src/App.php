@@ -84,7 +84,7 @@ final class App
                 $this->db->query('SELECT 1');
                 return $this->response(200, ['status' => 'ok']);
             }
-            $maxBodyBytes = $path === '/v1/cdn/npm/availability' ? 1048576 : 16384;
+            $maxBodyBytes = $path === '/v1/cdn/npm/availability' ? 1048576 : ($path === '/v1/cdn/npm/files/availability' ? 262144 : 16384);
             if (strlen($rawBody) > $maxBodyBytes) {
                 return $this->response(413, ['error' => 'payload_too_large']);
             }
@@ -102,6 +102,17 @@ final class App
                     new ContentAddressedFilesystemStore($objectRoot, true)
                 );
                 return $availability->family($query, $headers);
+            }
+            if ($method === 'POST' && $path === '/v1/cdn/npm/files/availability') {
+                $objectRoot = getenv('RESILIENCE_OBJECT_STORE_ROOT') ?: '';
+                if ($objectRoot === '') {
+                    return $this->response(503, ['error'=>'cdn_storage_unavailable']);
+                }
+                $availability = new NpmPackageFileAvailabilityService(
+                    $this->db,
+                    new ContentAddressedFilesystemStore($objectRoot, true)
+                );
+                return $availability->check($rawBody, $headers);
             }
             if ($method === 'POST' && $path === '/v1/cdn/npm/availability') {
                 $objectRoot = getenv('RESILIENCE_OBJECT_STORE_ROOT') ?: '';
