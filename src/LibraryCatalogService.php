@@ -294,6 +294,9 @@ final class LibraryCatalogService
             ]);
             if ($to === 'rejected') {
                 $this->queueIndexPurge($itemId, $now);
+            } elseif ($to === 'approved') {
+                // Re-publication after a prior revocation must restore every retained text document.
+                $this->queueIndexReindex($itemId, $now);
             }
             $this->db->commit();
             return $this->response(200, [
@@ -310,6 +313,37 @@ final class LibraryCatalogService
      * Queue deletion for all extracted documents when an item's approval is revoked.
      * This table is deliberately separate from the indexing outbox.
      */
+    /**
+     * Requeue retained extracted documents on renewed approval. This also repairs
+     * the race where approval occurs while a remote delete is already in flight.
+     */
+    private function queueIndexReindex(string $itemId, string $now): void
+    {
+        $select = $this->db->prepare(
+            'SELECT d.id,d.content_sha256 FROM resilience_library_text_documents d
+             INNER JOIN resilience_library_files f ON f.id=d.file_id
+             WHERE f.item_id=:item'
+        );
+        $select->execute(['item'=>$itemId]);
+        $insert = $this->db->prepare(
+            "INSERT INTO resilience_library_index_outbox
+             (id,document_id,payload_sha256,status,attempts,available_at,created_at,updated_at)
+             VALUES (:id,:document,:digest,'pending',0,:available,:created,:updated)
+             ON CONFLICT(document_id,payload_sha256) DO UPDATE SET
+                status='pending',attempts=0,available_at=excluded.available_at,
+                lease_until=NULL,lease_token=NULL,lease_owner=NULL,last_error=NULL,
+                updated_at=excluded.updated_at"
+        );
+        $mark = $this->db->prepare(
+            "UPDATE resilience_library_text_documents SET index_status='pending',updated_at=:updated WHERE id=:id"
+        );
+        foreach ($select->fetchAll(PDO::FETCH_ASSOC) as $document) {
+            $insert->execute(['id'=>self::uuid(),'document'=>$document['id'],'digest'=>$document['content_sha256'],
+                'available'=>$now,'created'=>$now,'updated'=>$now]);
+            $mark->execute(['updated'=>$now,'id'=>$document['id']]);
+        }
+    }
+
     private function queueIndexPurge(string $itemId, string $now): void
     {
         $select = $this->db->prepare(
