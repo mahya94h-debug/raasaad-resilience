@@ -55,9 +55,22 @@ function npmTarballCandidateTests(PDO $pdo): void
     check($rows[1]['state']==='discovered' && $rows[1]['redistribution_status']==='pending' && str_starts_with($rows[1]['sri_sha512'],'sha512-'),
         'candidate metadata must remain review-only and retain upstream integrity');
     $again=$service->syncBatch(10);
-    check($again['candidates']===0 && $again['remaining']===0,'candidate discovery must be idempotent for an unchanged metadata snapshot');
+    check($again['candidates']===0 && $again['conflicts']===0 && $again['remaining']===0,'candidate discovery must be idempotent for an unchanged metadata snapshot');
+
+    // An upstream mutation to an immutable version must never silently replace the candidate.
+    $metadata['versions']['2.0.0']['dist']['integrity']='sha512-'.base64_encode(str_repeat('z',64));
+    $changedJson=json_encode($metadata,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);
+    $pdo->prepare("UPDATE resilience_npm_package_metadata SET payload_sha256=:sha,metadata_json=:json WHERE package_name=:name")
+        ->execute(['sha'=>hash('sha256',$changedJson),'json'=>$changedJson,'name'=>$package]);
+    $conflict=$service->syncBatch(10);
+    check($conflict['conflicts']===1,'changed upstream integrity for an immutable version must be detected and audited');
+    $state=$pdo->query("SELECT state FROM resilience_cdn_artifacts WHERE provider_id='npm' AND namespace='@raasaad-test' AND package_name='widget' AND version='2.0.0'")->fetchColumn();
+    check($state==='quarantined','a pending candidate with conflicting immutable metadata must be quarantined, not overwritten');
+
     $audit=(int)$pdo->query("SELECT COUNT(*) FROM resilience_cdn_audit_events WHERE provider_id='npm' AND action='tarball_candidate_discovered'")->fetchColumn();
     check($audit===2,'each newly discovered candidate must be audited');
+    $conflictAudit=(int)$pdo->query("SELECT COUNT(*) FROM resilience_cdn_audit_events WHERE provider_id='npm' AND action='npm_version_metadata_conflict'")->fetchColumn();
+    check($conflictAudit===1,'immutable metadata conflicts must create an audit event');
     $ids=$pdo->query("SELECT id FROM resilience_cdn_artifacts WHERE provider_id='npm' AND namespace='@raasaad-test'")->fetchAll(PDO::FETCH_COLUMN);
     $pdo->prepare("DELETE FROM resilience_cdn_audit_events WHERE artifact_id IN (?,?)")->execute($ids);
     $pdo->prepare("DELETE FROM resilience_cdn_artifacts WHERE id IN (?,?)")->execute($ids);
