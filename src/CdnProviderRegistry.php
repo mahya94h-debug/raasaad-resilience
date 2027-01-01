@@ -55,6 +55,6 @@ final class CdnProviderRegistry
             return false;
         }
         $path = (string) ($parts['path'] ?? '');
-        return $path !== '' && !str_contains($path, '\\') && !preg_match('/[\x00-\x20]/', $path);
+        return $path !== '' && !str_contains($path, '\\') && App::validRelativePath($path);
     }
 }
