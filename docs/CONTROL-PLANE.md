@@ -30,8 +30,15 @@ No third-party PHP packages are required. The runtime uses PHP's PDO extension a
 - `POST /v1/captures` — authenticated queue request for an active source and relative path.
 - `GET /v1/captures/{uuid}` — authenticated global-source capture status.
 - `GET /v1/tenants/{tenantId}/captures/{uuid}` — tenant-scoped capture status.
+- `POST /v1/worker/captures/claim` — claim one queued or expired capture using the dedicated worker credential.
+- `POST /v1/worker/captures/{uuid}/complete` — complete a current lease with a SHA-256 digest.
+- `POST /v1/worker/captures/{uuid}/fail` — release a failed lease for retry or terminally fail it after five attempts.
 
-All non-health endpoints require `Authorization: Bearer <service-token>`. Set a random token with at least 32 characters and deliver it through a secret manager, never source control.
+Service, operator and worker routes use separate bearer credentials: `RESILIENCE_SERVICE_TOKEN`, `RESILIENCE_OPERATOR_TOKEN` and `RESILIENCE_WORKER_TOKEN`. Each must be independently random, at least 32 characters, and delivered through a secret manager, never source control. Operator and worker credentials are not interchangeable with the service credential.
+
+## Worker lease lifecycle
+
+Workers claim one active-source capture for a bounded 30–900 second lease. Only a SHA-256 hash of the random lease token is stored. Expired leases can be reclaimed, stale tokens cannot complete or fail a reclaimed job, and failures are retried up to five attempts. A source paused during a lease cannot be completed; the lease must expire or be abandoned and the source must be resumed before another claim. The worker must independently verify the final bytes and persist them to approved private storage before calling completion. The API does not perform that storage operation.
 
 ## Private content-addressed storage primitive
 
@@ -41,7 +48,7 @@ The configured root must be outside every web-served document root and writable 
 
 ## Current limitations
 
-- No network fetcher or worker is implemented. A queued capture is only a durable request record.
+- Worker lease/acknowledgement endpoints are implemented, but no network fetcher or running worker is included. A leased capture is still only a job record; it does not fetch or store page bytes.
 - Source approval is intentionally an operator-controlled state transition; DNS ownership proof does not auto-approve capture. The TXT challenge is one-time, expires after 24 hours, and only its SHA-256 hash is stored.
 - No user-facing RaaSaaD integration, malware scanning, WARC writer, retention worker or restore workflow exists yet. The DNS claim API is internal and must only be called by RaaSaaD after authenticating the user and binding tenantId to that user's immutable account ID.
 - Do not expose this service publicly or store customer backups in it.
