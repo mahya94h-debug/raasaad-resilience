@@ -67,11 +67,13 @@ function libraryPdfTextExtractionTests(PDO $pdo): void
         throw new RuntimeException('Rights revoked during PDF parsing must prevent extracted text persistence.');
     }
 
+    $oversizedPdf=$root.'/work/oversized.pdf';
+    file_put_contents($oversizedPdf,"%PDF-1.7\\n%%EOF");
     $oversized=new PdfTextExtractor(maxPageCharacters:128,processRunner:static function(): array {
         return ['stdout'=>str_repeat('x',129),'stderr'=>'','exit_code'=>0];
     });
     $limitBlocked=false;
-    try{$oversized->extract($root.'/work/'.basename(glob($root.'/work/pdf-*')[0] ?? ''),$root.'/work');}
+    try{$oversized->extract($oversizedPdf,$root.'/work');}
     catch(Throwable){$limitBlocked=true;}
     if(!$limitBlocked){throw new RuntimeException('PDF per-page character ceiling must be enforced.');}
 }
