@@ -105,7 +105,9 @@ final class NpmReplicationSyncService
                 if ($existingSequence === false) {
                     $insert->execute($params);
                 } else {
-                    $update->execute($params);
+                    $updateParams = $params;
+                    unset($updateParams['created']);
+                    $update->execute($updateParams);
                 }
                 $queued += $isDeleted ? 0 : 1;
                 $deleted += $isDeleted ? 1 : 0;
