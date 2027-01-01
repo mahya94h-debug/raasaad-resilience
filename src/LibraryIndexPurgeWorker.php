@@ -14,12 +14,15 @@ use Throwable;
  */
 final class LibraryIndexPurgeWorker
 {
+    private $deleteDocument;
+
     public function __construct(
         private PDO $db,
-        private $deleteDocument,
+        callable $deleteDocument,
         private int $leaseSeconds = 120,
         private int $maxAttempts = 12
     ) {
+        $this->deleteDocument = $deleteDocument;
         if ($leaseSeconds < 15 || $leaseSeconds > 3600 || $maxAttempts < 1 || $maxAttempts > 30) {
             throw new RuntimeException('Invalid purge worker lease or retry configuration.');
         }
