@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Raasaad\\Resilience\\SourceReviewService;
+use Raasaad\Resilience\\SourceReviewService;
 
 function operatorReviewTests(PDO $pdo, App $app, array $auth): void
 {
@@ -14,7 +14,7 @@ function operatorReviewTests(PDO $pdo, App $app, array $auth): void
     ],JSON_THROW_ON_ERROR));
     if ($source['status'] !== 201) { throw new RuntimeException('review fixture source must be created'); }
     $id = $source['body']['id'];
-    $queue = $service->queue();
+    $queue = $service->queue($operator);
     if ($queue['status'] !== 200 || !in_array($id,array_column($queue['body']['data'],'id'),true)) {
         throw new RuntimeException('pending source must appear in operator review queue');
     }
