@@ -19,6 +19,10 @@ function robotsIngestionTests(PDO $pdo, App $app, array $serviceAuth): void
         'sourceId'=>$id,'path'=>'/robots-check','idempotencyKey'=>'robots-ingest-capture-001',
     ],JSON_THROW_ON_ERROR));
     check($capture['status'] === 202, 'robots ingestion capture should queue');
+    $blockedCapture = $app->handle('POST','/v1/captures',$serviceAuth,json_encode([
+        'sourceId'=>$id,'path'=>'/private/secret','idempotencyKey'=>'robots-ingest-capture-002',
+    ],JSON_THROW_ON_ERROR));
+    check($blockedCapture['status'] === 202, 'robots disallow fixture should queue before policy ingestion');
     $unauthorized = $app->handle('POST','/v1/operator/sources/'.$id.'/robots-policy',$serviceAuth,'{}');
     check($unauthorized['status'] === 401, 'robots policy ingestion must require dedicated operator auth');
     $unavailable = $app->handle('POST','/v1/operator/sources/'.$id.'/robots-policy',$operator,json_encode(['fetchStatus'=>'unavailable'],JSON_THROW_ON_ERROR));
@@ -39,6 +43,14 @@ function robotsIngestionTests(PDO $pdo, App $app, array $serviceAuth): void
     $row = $state->fetch(PDO::FETCH_ASSOC);
     check($row['robots_policy_status'] === 'available' && (float)$row['robots_crawl_delay_seconds'] === 4.25, 'parsed robots policy must persist');
     check($row['robots_policy_sha256'] === $available['body']['sha256'], 'stored digest must match response digest');
+    $allowedLease = $app->handle('POST','/v1/worker/captures/claim',$worker,'{}');
+    check($allowedLease['status'] === 200 && $allowedLease['body']['path'] === '/robots-check', 'claim must lease an allowed path');
+    $blockedState = $pdo->prepare('SELECT status, last_error_code FROM resilience_captures WHERE id = ?');
+    $blockedState->execute([$blockedCapture['body']['id']]);
+    $blockedRow = $blockedState->fetch(PDO::FETCH_ASSOC);
+    check($blockedRow['status'] === 'rejected' && $blockedRow['last_error_code'] === 'robots_disallowed', 'disallowed path must be rejected before worker lease');
+    $pdo->prepare("UPDATE resilience_captures SET status = 'failed', lease_token_hash = NULL, lease_expires_at = NULL WHERE id = ?")->execute([$allowedLease['body']['id']]);
+    $pdo->prepare("UPDATE resilience_sources SET next_request_at = '2000-01-01T00:00:00Z' WHERE id = ?")->execute([$id]);
     $bad = $app->handle('POST','/v1/operator/sources/'.$id.'/robots-policy',$operator,json_encode([
         'fetchStatus'=>'available','robotsTxt'=>str_repeat('x',12001),
     ],JSON_THROW_ON_ERROR));
