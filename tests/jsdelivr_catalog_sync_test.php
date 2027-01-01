@@ -11,7 +11,9 @@ function jsdelivrCatalogSyncTests(PDO $pdo): void
 {
     $package='raasaad-jsdelivr-sync-test';
     $scoped='@raasaad-jsdelivr/test';
-    $providerEnabled=(int)$pdo->query("SELECT enabled,policy_revision FROM resilience_cdn_providers WHERE provider_id='jsdelivr'")->fetchColumn();
+    $providerRow=$pdo->query("SELECT enabled,policy_revision FROM resilience_cdn_providers WHERE provider_id='jsdelivr'")->fetch(PDO::FETCH_ASSOC);
+    $providerEnabled=(int)$providerRow['enabled'];
+    $providerPolicy=(string)$providerRow['policy_revision'];
     $pdo->exec("UPDATE resilience_cdn_providers SET enabled=1,policy_revision='jsdelivr-sync-test' WHERE provider_id='jsdelivr'");
     $now=gmdate('c');
     $metadataRows=[
@@ -145,5 +147,5 @@ function jsdelivrCatalogSyncTests(PDO $pdo): void
     $pdo->prepare('DELETE FROM resilience_cdn_audit_events WHERE provider_id=\'jsdelivr\' AND actor_id=\'provider-sync:jsdelivr\'')->execute();
     $pdo->prepare('DELETE FROM resilience_npm_package_metadata WHERE package_name IN (?,?)')->execute([$package,$scoped]);
     $pdo->prepare("UPDATE resilience_cdn_providers SET enabled=:enabled,policy_revision=:policy WHERE provider_id='jsdelivr'")
-        ->execute(['enabled'=>$providerEnabled,'policy'=>$providerEnabled['policy_revision']??'initial-review-required']);
+        ->execute(['enabled'=>$providerEnabled,'policy'=>$providerPolicy]);
 }
