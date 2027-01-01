@@ -35,6 +35,9 @@ final class CdxjIndexBuilder
         }
 
         $lockPath = $target . '.lock';
+        if (is_link($lockPath)) {
+            throw new RuntimeException('CDXJ lock path must not be a symlink.');
+        }
         $lock = fopen($lockPath, 'c');
         if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
             if (is_resource($lock)) { fclose($lock); }
@@ -142,6 +145,9 @@ final class CdxjIndexBuilder
                 @unlink($chunk);
             }
             if (is_dir($workDirectory)) {
+                foreach (glob($workDirectory . DIRECTORY_SEPARATOR . '*') ?: [] as $temporaryChunk) {
+                    if (is_file($temporaryChunk) && !is_link($temporaryChunk)) { @unlink($temporaryChunk); }
+                }
                 @rmdir($workDirectory);
             }
             flock($lock, LOCK_UN);
