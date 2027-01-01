@@ -12,6 +12,11 @@ function cdnjsCatalogConnectorTests(): void
         static fn (string $host): array => ['1.1.1.1'],
         static function (string $host, string $path, string $ip, int $maxBytes) use (&$requests): array {
             $requests[] = [$host,$path,$ip,$maxBytes];
+            if ($path === '/libraries?fields=name') {
+                return ['status'=>200,'headers'=>[],'body'=>json_encode([
+                    'total'=>2,'available'=>2,'results'=>[['name'=>'jquery'],['name'=>'jquery-ui']],
+                ],JSON_THROW_ON_ERROR)];
+            }
             if (str_starts_with($path, '/libraries?')) {
                 return ['status'=>200,'headers'=>[],'body'=>json_encode([
                     'total'=>2,'available'=>4710,
@@ -39,6 +44,9 @@ function cdnjsCatalogConnectorTests(): void
         }
     );
     $connector = new CdnjsCatalogConnector($fetcher);
+    $catalog = $connector->listLibraries();
+    check($catalog['names'] === ['jquery','jquery-ui'], 'full cdnjs catalog should be deduplicated and sorted deterministically');
+    check($catalog['total'] === 2, 'full cdnjs catalog should validate complete counts');
     $search = $connector->searchLibraries('jquery',5);
     check($search['total'] === 2 && $search['available'] === 4710, 'cdnjs search should return bounded catalog counts');
     check($search['results'][0]['name'] === 'jquery', 'cdnjs search should normalize library names');
@@ -48,10 +56,10 @@ function cdnjsCatalogConnectorTests(): void
     $files = $connector->getVersionFiles('jquery','3.7.1');
     check(count($files['files']) === 3, 'cdnjs exact-version lookup should return the file manifest');
     check(str_starts_with((string) $files['files'][1]['sri'],'sha512-'), 'cdnjs SRI should be retained for exact file bytes');
-    check(count($requests) === 3, 'connector should make one bounded request per operation');
+    check(count($requests) === 4, 'connector should make one bounded request per operation');
     foreach ($requests as [$host,$path,$ip,$maxBytes]) {
         check($host === 'api.cdnjs.com' && $ip === '1.1.1.1', 'connector must use the fixed official API host and pinned public address');
-        check($maxBytes === 2097152, 'cdnjs metadata response size must be bounded');
+        check($maxBytes === ($path === '/libraries?fields=name' ? 10485760 : 2097152), 'cdnjs metadata and full catalog responses must have separate hard bounds');
         check(!str_contains($path,'..'), 'connector must not construct traversal paths');
     }
 
