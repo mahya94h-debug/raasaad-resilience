@@ -57,7 +57,7 @@ final class SandboxedProcessRunner
             2=>['pipe','w'],
         ],$pipes,$work,[
             'PATH'=>'/usr/bin:/bin','HOME'=>$work,'TMPDIR'=>$work,
-            'LANG'=>'C.UTF-8','LC_ALL'=>'C.UTF-8',
+            'LANG'=>'C.UTF-8','LC_ALL'=>'C.UTF-8','OMP_NUM_THREADS'=>'1','OMP_THREAD_LIMIT'=>'1',
         ],['bypass_shell'=>true]);
         if(!is_resource($process)){throw new RuntimeException('Cannot start sandboxed child process.');}
         stream_set_blocking($pipes[1],false);
