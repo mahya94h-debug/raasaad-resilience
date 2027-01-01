@@ -18,11 +18,11 @@ function warcWriterTests(): void
         !str_contains($record, 'WARC-Target-URI: https://example.org/article?id=7') ||
         !str_contains($record, 'WARC-Payload-Digest: sha256:') ||
         !str_contains($record, 'WARC-Block-Digest: sha256:') ||
-        !str_contains($record, 'Content-Type: text/html; charset=utf-8') ||
+        !str_contains($record, 'content-type: text/html; charset=utf-8') ||
         !str_contains($record, $body)) {
         throw new RuntimeException('WARC response record must include valid response metadata and payload');
     }
-    if (str_contains($record, 'Transfer-Encoding:') || str_contains($record, 'WARC-Type: request')) {
+    if (str_contains(strtolower($record), 'transfer-encoding:') || str_contains($record, 'WARC-Type: request')) {
         throw new RuntimeException('WARC writer must omit hop-by-hop and injected response headers');
     }
     if (preg_match('/WARC-(?:Block|Payload)-Digest: sha256:[A-Z2-7]{52}/', $record) !== 1) {
