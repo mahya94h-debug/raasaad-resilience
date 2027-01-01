@@ -94,7 +94,8 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [x] Add operator-gated npm tarball ingestion with strong SRI verification, package-manifest identity binding, fail-closed ClamAV scanning and private SHA-256 object storage; public npm registry delivery remains pending.
 - [x] Implement rights-gated immutable npm tarball object publication with strong SRI, package-coordinate and private-object digest verification.
 - [x] Implement read-only npm-compatible packument and exact tarball routes with scoped package support, local-only version filtering, rewritten tarball URLs, local integrity metadata, ETags and no upstream fallback.
-- [ ] Implement dependency-graph completeness checks, reviewed lockfile migration tooling, cache purge propagation and catalog/object reconciliation.
+- [x] Add a bounded npm availability API and privacy-preserving package-lock v2/v3 migration planner/CLI; existing lockfiles are rewritten only for exact locally verified versions.
+- [ ] Add full dependency-graph closure reporting, npm CLI `npm ci` outage integration tests, cache purge propagation and catalog/object reconciliation.
 - [ ] Implement catalog-to-object integrity reconciliation and orphan-object accounting.
 - [x] Add idempotent npm tarball candidate discovery with exact source and strong SRI checks; candidates remain rights-pending and no bytes are downloaded.
 - [x] Define portability, interoperability, migration rollback and independent-mirror exit guarantees.

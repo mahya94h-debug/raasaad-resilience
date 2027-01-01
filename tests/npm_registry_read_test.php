@@ -152,6 +152,25 @@ function npmRegistryReadTests(PDO $pdo): void
         throw new RuntimeException('npm packument must support conditional ETag requests.');
     }
 
+    $availability = $app->handle('POST','/v1/cdn/npm/availability',$headers,json_encode([
+        'packages'=>[
+            ['name'=>'raasaad-local-registry-test','version'=>'1.0.0','integrity'=>$dist['integrity']],
+            ['name'=>'raasaad-local-registry-test','version'=>'2.0.0'],
+            ['name'=>'raasaad-local-registry-test','version'=>'1.0.0','integrity'=>'sha512-'.base64_encode(str_repeat('x',64))],
+        ],
+    ],JSON_THROW_ON_ERROR));
+    $availabilityRows = $availability['body']['results'] ?? [];
+    if ($availability['status'] !== 200 || count($availabilityRows) !== 3 ||
+        $availabilityRows[0]['available'] !== true || $availabilityRows[1]['available'] !== false ||
+        $availabilityRows[2]['available'] !== false || $availabilityRows[2]['reason'] !== 'integrity_mismatch') {
+        throw new RuntimeException('bounded lockfile availability API must confirm exact local package versions and integrity.');
+    }
+    $wrongAvailabilityHost = $app->handle('POST','/v1/cdn/npm/availability',
+        array_merge($headers,['Host'=>'raasaad.ir']),json_encode(['packages'=>[['name'=>'x','version'=>'1.0.0']]],JSON_THROW_ON_ERROR));
+    if ($wrongAvailabilityHost['status'] !== 421) {
+        throw new RuntimeException('lockfile availability API must be restricted to the CDN hostname.');
+    }
+
     $tarball = $app->handle('GET','/npm/raasaad-local-registry-test/-/1.0.0.tgz',['Host'=>'cdn.raasaad.ir'],'');
     if ($tarball['status'] !== 200 ||
         $tarball['internalRedirect'] !== '/_cdn_objects/'.$store->relativePathFor($digest) ||

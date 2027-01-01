@@ -207,6 +207,140 @@ final class NpmRegistryReadService
         ];
     }
 
+    /** @return array<string,mixed> */
+    public function availability(string $rawBody, array $headers): array
+    {
+        if (!$this->validHost($headers)) {
+            return $this->json(421, ['error'=>'registry_host_required']);
+        }
+        try {
+            $request = json_decode($rawBody, true, 16, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return $this->json(422, ['error'=>'invalid_availability_request']);
+        }
+        if (!is_array($request) || array_is_list($request) ||
+            array_diff(array_keys($request), ['packages']) ||
+            !is_array($request['packages'] ?? null) || !array_is_list($request['packages']) ||
+            count($request['packages']) < 1 || count($request['packages']) > 100) {
+            return $this->json(422, ['error'=>'invalid_availability_request']);
+        }
+        if (!$this->providerEnabled()) {
+            return $this->json(503, ['error'=>'npm_mirror_disabled']);
+        }
+
+        $validated = [];
+        foreach ($request['packages'] as $entry) {
+            if (!is_array($entry) || array_is_list($entry) ||
+                array_diff(array_keys($entry), ['name','version','integrity']) ||
+                !is_string($entry['name'] ?? null) || !$this->validPackageName($entry['name']) ||
+                !is_string($entry['version'] ?? null) || !$this->validVersion($entry['version']) ||
+                (isset($entry['integrity']) && (!is_string($entry['integrity']) || strlen($entry['integrity']) > 2048))) {
+                return $this->json(422, ['error'=>'invalid_package_coordinate']);
+            }
+            $validated[] = [
+                'name'=>$entry['name'],
+                'version'=>$entry['version'],
+                'integrity'=>$entry['integrity'] ?? null,
+            ];
+        }
+
+        $lookup = $this->db->prepare(
+            "SELECT id,sha256,object_key,byte_size,sri_sha256,sri_sha384,sri_sha512
+             FROM resilience_cdn_artifacts
+             WHERE provider_id='npm' AND namespace=:namespace AND package_name=:package
+               AND version=:version AND path='package.tgz'
+               AND state='available_verified' AND redistribution_status='approved'
+             LIMIT 1"
+        );
+        $results = [];
+        foreach ($validated as $entry) {
+            [$namespace,$package] = $this->coordinate($entry['name']);
+            $lookup->execute(['namespace'=>$namespace,'package'=>$package,'version'=>$entry['version']]);
+            $artifact = $lookup->fetch();
+            if (!$artifact) {
+                $results[] = [
+                    'name'=>$entry['name'],'version'=>$entry['version'],'available'=>false,
+                    'reason'=>'not_available_locally',
+                ];
+                continue;
+            }
+            $digest = (string)$artifact['sha256'];
+            $bytes = (int)$artifact['byte_size'];
+            if (!preg_match('/^[a-f0-9]{64}$/D',$digest) ||
+                !hash_equals($digest,(string)$artifact['object_key']) || $bytes < 1 ||
+                !$this->hasStrongIntegrity($artifact)) {
+                $results[] = [
+                    'name'=>$entry['name'],'version'=>$entry['version'],'available'=>false,
+                    'reason'=>'integrity_metadata_invalid',
+                ];
+                continue;
+            }
+            if (!$this->store->isPresent($digest,$bytes)) {
+                $this->quarantineMissingObject($artifact);
+                $results[] = [
+                    'name'=>$entry['name'],'version'=>$entry['version'],'available'=>false,
+                    'reason'=>'object_missing',
+                ];
+                continue;
+            }
+            if (!$this->lockfileIntegrityMatches($entry['integrity'],$artifact)) {
+                $results[] = [
+                    'name'=>$entry['name'],'version'=>$entry['version'],'available'=>false,
+                    'reason'=>'integrity_mismatch',
+                ];
+                continue;
+            }
+            $results[] = [
+                'name'=>$entry['name'],'version'=>$entry['version'],'available'=>true,
+                'tarball'=>$this->tarballUrl($entry['name'],$entry['version']),
+                'integrity'=>$this->integrity($artifact),
+            ];
+        }
+        return [
+            'status'=>200,
+            'headers'=>[
+                'Content-Type'=>'application/json; charset=utf-8',
+                'Cache-Control'=>'no-store',
+                'X-Content-Type-Options'=>'nosniff',
+            ],
+            'body'=>['results'=>$results],
+        ];
+    }
+
+    private function lockfileIntegrityMatches(?string $integrity, array $artifact): bool
+    {
+        if ($integrity === null || trim($integrity) === '') {
+            return true;
+        }
+        if (strlen($integrity) > 2048 || preg_match('/[\\x00-\\x08\\x0B-\\x1F\\x7F]/',$integrity)) {
+            return false;
+        }
+        $local = [
+            'sha256'=>$artifact['sri_sha256'] ?? null,
+            'sha384'=>$artifact['sri_sha384'] ?? null,
+            'sha512'=>$artifact['sri_sha512'] ?? null,
+        ];
+        $foundStrong = false;
+        foreach (preg_split('/\\s+/',trim($integrity)) ?: [] as $token) {
+            if (!preg_match('/^(sha1|sha256|sha384|sha512)-([A-Za-z0-9+\\/]+={0,2})$/D',$token,$match)) {
+                return false;
+            }
+            $raw = base64_decode($match[2],true);
+            $length = ['sha1'=>20,'sha256'=>32,'sha384'=>48,'sha512'=>64][$match[1]];
+            if ($raw === false || strlen($raw) !== $length) {
+                return false;
+            }
+            if ($match[1] === 'sha1') {
+                continue;
+            }
+            if (!is_string($local[$match[1]]) || !hash_equals($local[$match[1]],$token)) {
+                return false;
+            }
+            $foundStrong = true;
+        }
+        return $foundStrong;
+    }
+
     private function providerEnabled(): bool
     {
         $stmt = $this->db->query("SELECT enabled FROM resilience_cdn_providers WHERE provider_id='npm'");

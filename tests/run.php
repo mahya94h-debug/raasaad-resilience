@@ -193,6 +193,9 @@ npmTarballIngestionTests($pdo);
 require __DIR__ . '/npm_registry_read_test.php';
 npmRegistryReadTests($pdo);
 
+require __DIR__ . '/npm_lockfile_migration_test.php';
+npmLockfileMigrationTests();
+
 require __DIR__ . '/safe_http_stream_fetcher_test.php';
 safeHttpStreamFetcherTests();
 

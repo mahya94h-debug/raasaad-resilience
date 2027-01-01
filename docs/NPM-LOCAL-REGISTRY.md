@@ -21,7 +21,7 @@ For scoped packages, the scope separator must be percent-encoded as npm clients 
 - Missing or size-mismatched objects are quarantined and audited. There is no origin fallback, transparent proxy, arbitrary URL fetch, or attempt to repair from npmjs during a request.
 - Tarballs use ETag, Range support through the private Nginx internal redirect, `nosniff` and a one-hour cache lifetime to limit stale access after rights changes. Packuments use ETag and a 60-second cache lifetime.
 
-The npm CLI does not need RaaSaaD credentials. The read API is public but host-restricted to `cdn.raasaad.ir`. It is not a full implementation of every npm registry endpoint: search, publish, dist-tag mutation, audit endpoints and account APIs are deliberately not exposed.
+The public `POST /v1/cdn/npm/availability` endpoint supports batches of up to 100 exact package/version coordinates and optional integrity values. It reveals only local availability and a verified local URL/integrity; it never queries npmjs.org on a cache miss. The npm CLI does not need RaaSaaD credentials. The read API is public but host-restricted to `cdn.raasaad.ir`. It is not a full implementation of every npm registry endpoint: search, publish, dist-tag mutation, audit endpoints and account APIs are deliberately not exposed.
 
 ## Configure a project
 
@@ -44,11 +44,13 @@ For scoped packages, the same registry can be used unless the project intentiona
 
 An existing `package-lock.json` may contain `resolved` URLs pointing directly to `registry.npmjs.org`. Changing `.npmrc` alone is not a guarantee that every existing resolved URL will be rewritten. Migrate lockfiles deliberately, replace only registry origins for packages confirmed present in RaaSaaD, preserve exact package/version paths and integrity hashes, then review the diff. Do not globally rewrite arbitrary Git, file, URL or private-registry dependencies.
 
+Use the [privacy-preserving lockfile migration tool](NPM-LOCKFILE-MIGRATION.md) to check exact package/version availability and produce a reviewed lockfile copy. It sends only package coordinates and integrity strings, never the lockfile or its resolved URLs. The tool refuses to write output by default if coverage is incomplete.
+
 Before declaring a site outage-ready:
 
 1. Ensure every direct and transitive package/version in the lockfile is available locally.
-2. Update the lockfile's `resolved` values to the exact RaaSaaD tarball URLs while preserving integrity values.
-3. Run `npm ci` with upstream egress blocked and verify no request attempts reach npmjs.org.
+2. Review the migration report and every external dependency.
+3. Run `npm ci` with upstream egress blocked and verify no request attempts reach npmjs.org or other external sources.
 4. Test optional dependencies, platform-specific packages and scoped names.
 5. Keep the original lockfile/configuration in version control so migration can be reversed.
 
