@@ -115,7 +115,7 @@ final class EpubArchiveValidator
             if (!isset($names[strtolower($packagePath)])) {
                 throw new RuntimeException('EPUB package document is missing.');
             }
-            $packageIndex = $zip->locateName($packagePath, ZipArchive::FL_NOCASE);
+            $packageIndex = $zip->locateName($packagePath, 0);
             if ($packageIndex === false) {
                 throw new RuntimeException('EPUB package document cannot be located.');
             }
