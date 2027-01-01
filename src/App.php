@@ -101,7 +101,8 @@ final class App
         $policy = trim((string) ($data['policyVersion'] ?? ''));
         $rights = (string) ($data['rightsBasis'] ?? '');
         if (!self::validHost($host) || $policy === '' || strlen($policy) > 64 ||
-            !in_array($rights, ['public_access_policy', 'open_license', 'explicit_authorization'], true)) {
+            !in_array($rights, ['public_access_policy', 'open_license', 'explicit_authorization'], true) ||
+            (array_key_exists('robotsRequired', $data) && !is_bool($data['robotsRequired']))) {
             return $this->response(422, ['error' => 'invalid_source']);
         }
         $rate = filter_var($data['maxRequestsPerMinute'] ?? 5, FILTER_VALIDATE_INT);
@@ -145,11 +146,11 @@ final class App
         if ($sourceRow['status'] !== 'active') {
             return $this->response(422, ['error' => 'source_not_approved']);
         }
-        $existing = $this->db->prepare('SELECT id, path FROM resilience_captures WHERE idempotency_key = :key');
+        $existing = $this->db->prepare('SELECT id, source_id, path FROM resilience_captures WHERE idempotency_key = :key');
         $existing->execute(['key' => $key]);
         $prior = $existing->fetch();
         if ($prior) {
-            if ($prior['path'] !== $path) {
+            if ($prior['source_id'] !== $sourceId || $prior['path'] !== $path) {
                 return $this->response(409, ['error' => 'idempotency_conflict']);
             }
             return $this->response(202, ['id'=>$prior['id'],'status'=>'queued']);
@@ -157,7 +158,19 @@ final class App
         $id = self::uuid();
         $created = gmdate('c');
         $insert = $this->db->prepare('INSERT INTO resilience_captures (id, source_id, path, idempotency_key, status, created_at) VALUES (:id,:source,:path,:key,:status,:created)');
-        $insert->execute(['id'=>$id,'source'=>$sourceId,'path'=>$path,'key'=>$key,'status'=>'queued','created'=>$created]);
+        try {
+            $insert->execute(['id'=>$id,'source'=>$sourceId,'path'=>$path,'key'=>$key,'status'=>'queued','created'=>$created]);
+        } catch (\\PDOException $e) {
+            $existing->execute(['key' => $key]);
+            $raced = $existing->fetch();
+            if ($raced) {
+                if ($raced['source_id'] === $sourceId && $raced['path'] === $path) {
+                    return $this->response(202, ['id'=>$raced['id'],'status'=>'queued']);
+                }
+                return $this->response(409, ['error' => 'idempotency_conflict']);
+            }
+            throw $e;
+        }
         return $this->response(202, ['id'=>$id,'status'=>'queued']);
     }
 
