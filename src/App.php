@@ -91,6 +91,20 @@ final class App
                 $catalog = new CdnCatalogReadService($this->db);
                 return $path === '/v1/cdn/search' ? $catalog->search($query, $headers) : $catalog->status($headers);
             }
+            if (str_starts_with($path, '/npm/')) {
+                $objectRoot = getenv('RESILIENCE_OBJECT_STORE_ROOT') ?: '';
+                if ($objectRoot === '') {
+                    return $this->response(503, ['error'=>'cdn_storage_unavailable']);
+                }
+                $registry = new NpmRegistryReadService($this->db, new ContentAddressedFilesystemStore($objectRoot, true));
+                if (preg_match('#^/npm/([^/]+)/-/([^/]+)\\.tgz$#iD', $path, $npmTarballMatch)) {
+                    return $registry->tarball($npmTarballMatch[1], $npmTarballMatch[2], $method, $headers);
+                }
+                if (preg_match('#^/npm/([^/]+)$#D', $path, $npmPackageMatch)) {
+                    return $registry->package($npmPackageMatch[1], $method, $headers);
+                }
+                return $this->response(404, ['error'=>'not_found']);
+            }
             if (str_starts_with($path, '/cdnjs/')) {
                 if (!preg_match('#^/cdnjs/([A-Za-z0-9%._-]{1,600})/([A-Za-z0-9%._+-]{1,300})/(.+)$#D', $path, $cdnMatch)) {
                     return $this->response(404, ['error'=>'not_found']);
