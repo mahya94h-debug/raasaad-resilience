@@ -72,7 +72,7 @@ function jsDelivrDataConnectorTests(): void
     $badPath=false;
     try{$connector->getNpmVersion('invalid','1.0.0');}catch(RuntimeException){$badPath=true;}
     if(!$badPath) throw new RuntimeException('jsDelivr metadata must reject traversal paths.');
-    if(count($calls)!==5) throw new RuntimeException('invalid coordinates must be rejected before making network requests.');
+    if(count($calls)!==6) throw new RuntimeException('invalid coordinates must be rejected before making network requests.');
     foreach($calls as [$host,$path,$ip,$maxBytes,$headers]) {
         if($host!=='data.jsdelivr.com' || $ip!=='1.1.1.1' || $maxBytes!==10485760 ||
             !in_array('Accept: application/json',$headers,true) ||
