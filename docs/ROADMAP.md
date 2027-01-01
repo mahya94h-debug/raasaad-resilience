@@ -40,7 +40,9 @@ The checklist below reflects the code currently in `main`. A merged implementati
 - [x] Bounded, non-extracting EPUB ZIP/container validation with path, symlink, XML and decompression-limit checks.
 - [x] EPUB intake through rights approval, quarantine, bounded container validation, fail-closed malware scan and private object storage.
 - [x] Bounded EPUB XHTML-to-text extraction with source-member provenance and active-element exclusion.
-- [ ] PDF text/OCR extraction, language detection, persistent extracted-text storage and full-text indexing.
+- [x] Persist bounded EPUB extracted text with provenance, content hashes, script hints and transactional search-index outbox.
+- [ ] Sandboxed PDF text extraction and OCR with CPU, memory, wall-clock and output ceilings.
+- [ ] Language identification, durable index worker, OpenSearch mappings/retries/reconciliation and rights-aware public search.
 - [ ] Language detection, provenance/license display and takedown workflow.
 - [ ] Public search integration for eligible materials.
 
