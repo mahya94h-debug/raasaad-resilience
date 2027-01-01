@@ -117,6 +117,13 @@ final class App
                     return $this->response(503, ['error'=>'cdn_storage_unavailable']);
                 }
                 $registry = new NpmRegistryReadService($this->db, new ContentAddressedFilesystemStore($objectRoot, true));
+                if (preg_match('#^/npm/(.+?)@([^/]+)/(.+)$#D', $path, $npmFileMatch)) {
+                    $fileDelivery = new NpmPackageFileDeliveryService(
+                        $this->db,
+                        new ContentAddressedFilesystemStore($objectRoot, true)
+                    );
+                    return $fileDelivery->serve($npmFileMatch[1], $npmFileMatch[2], $npmFileMatch[3], $method, $headers);
+                }
                 if (preg_match('#^/npm/([^/]+)/-/([^/]+)\\.tgz$#iD', $path, $npmTarballMatch)) {
                     return $registry->tarball($npmTarballMatch[1], $npmTarballMatch[2], $method, $headers);
                 }
