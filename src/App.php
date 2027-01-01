@@ -74,7 +74,7 @@ final class App
     }
 
     /** @return array{status:int,body:array<string,mixed>} */
-    public function handle(string $method, string $path, array $headers, string $rawBody): array
+    public function handle(string $method, string $path, array $headers, string $rawBody, array $query = []): array
     {
         try {
             if ($method === 'GET' && $path === '/health/live') {
@@ -86,6 +86,10 @@ final class App
             }
             if (strlen($rawBody) > 16384) {
                 return $this->response(413, ['error' => 'payload_too_large']);
+            }
+            if ($method === 'GET' && in_array($path, ['/v1/cdn/search','/v1/cdn/status'], true)) {
+                $catalog = new CdnCatalogReadService($this->db);
+                return $path === '/v1/cdn/search' ? $catalog->search($query, $headers) : $catalog->status($headers);
             }
             if (str_starts_with($path, '/cdnjs/')) {
                 if (!preg_match('#^/cdnjs/([A-Za-z0-9%._-]{1,600})/([A-Za-z0-9%._+-]{1,300})/(.+)$#D', $path, $cdnMatch)) {
