@@ -154,13 +154,13 @@ final class NpmTarballValidator
                 if($header===null) break;
                 $headersSeen++;
                 if($headersSeen>$this->maxEntries*2) throw new RuntimeException('npm extraction tar header count exceeds its limit.');
-                if($header===str_repeat("\\0",512)) {
+                if($header===str_repeat("\0",512)) {
                     $second=$this->readExact($stream,512);
-                    if($second!==str_repeat("\\0",512)) throw new RuntimeException('npm extraction is missing the second tar end marker.');
+                    if($second!==str_repeat("\0",512)) throw new RuntimeException('npm extraction is missing the second tar end marker.');
                     while(!gzeof($stream)) {
                         $tail=gzread($stream,65536);
                         if($tail===false) throw new RuntimeException('npm extraction gzip stream is corrupt.');
-                        if($tail!=='' && trim($tail,"\\0")!=='') throw new RuntimeException('npm extraction found data after the tar end marker.');
+                        if($tail!=='' && trim($tail,"\0")!=='') throw new RuntimeException('npm extraction found data after the tar end marker.');
                     }
                     $ended=true;
                     break;
@@ -176,7 +176,7 @@ final class NpmTarballValidator
                     $payload=$this->readExact($stream,$headerSize);
                     $this->skipBytes($stream,(512-($headerSize%512))%512);
                     if($type==='L') {
-                        $pendingPath=rtrim($payload,"\\0\\n");
+                        $pendingPath=rtrim($payload,"\0\n");
                         if($pendingPath==='') throw new RuntimeException('npm extraction GNU long-name header is empty.');
                     } else {
                         $pax=$this->parsePax($payload);
@@ -190,7 +190,7 @@ final class NpmTarballValidator
                     }
                     continue;
                 }
-                if($type==='g' || $type==='K' || !in_array($type,["\\0",'0','5'],true)) {
+                if($type==='g' || $type==='K' || !in_array($type,["\0",'0','5'],true)) {
                     throw new RuntimeException('npm extraction rejected a link, special file or unsupported tar entry.');
                 }
                 $entryPath=$pendingPath??$headerPath;
