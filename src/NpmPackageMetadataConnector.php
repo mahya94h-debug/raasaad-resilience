@@ -23,7 +23,9 @@ final class NpmPackageMetadataConnector
         }
 
         // npm requires the slash in scoped package names to be percent-encoded.
-        $path = '/' . rawurlencode($packageName);
+        $path = str_starts_with($packageName, '@')
+            ? '/@' . rawurlencode(substr($packageName, 1, strpos($packageName, '/') - 1)) . '%2F' . rawurlencode(substr($packageName, strpos($packageName, '/') + 1))
+            : '/' . rawurlencode($packageName);
         $response = $this->fetcher->fetch(self::HOST, $path, self::MAX_BYTES, true, [
             'Accept: ' . self::ACCEPT,
         ]);
