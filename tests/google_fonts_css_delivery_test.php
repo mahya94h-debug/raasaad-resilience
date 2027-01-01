@@ -73,7 +73,7 @@ function googleFontsCssDeliveryTests(PDO $pdo): void
         !str_contains($served['body'],'https://cdn.raasaad.ir/fonts/google/Roboto/v30/Roboto-Regular.woff2') ||
         !str_contains($served['body'],'https://cdn.raasaad.ir/fonts/google/Roboto/v30/Roboto-Bold.woff2') ||
         str_contains($served['body'],'fonts.gstatic.com')) {
-        throw new RuntimeException('Google Fonts CSS delivery must rewrite every face to fully verified local WOFF2 URLs only.');
+        throw new RuntimeException('Google Fonts CSS delivery must rewrite every face to fully verified local WOFF2 URLs only; got status='.(string)$served['status'].' body='.(string)$served['body']);
     }
     if(($served['headers']['Content-Type']??null)!=='text/css; charset=utf-8' ||
         ($served['headers']['Access-Control-Allow-Origin']??null)!=='*' ||
