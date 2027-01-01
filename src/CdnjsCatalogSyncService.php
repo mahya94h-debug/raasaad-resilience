@@ -42,16 +42,16 @@ final class CdnjsCatalogSyncService
         $processed = 0;
         $now = gmdate('c');
         $insert = $this->db->prepare(
-            'INSERT INTO resilience_cdn_artifacts
+            "INSERT INTO resilience_cdn_artifacts
                 (id,provider_id,namespace,package_name,version,path,immutable_ref,source_uri,license_id,
                  license_evidence_uri,attribution_text,redistribution_status,state,media_type,byte_size,
                  sha256,sri_sha256,sri_sha384,sri_sha512,object_key,retrieved_at,verified_at,
                  last_seen_upstream_at,created_at,updated_at)
              VALUES
                 (:id,:provider,:namespace,:package,:version,:path,:immutable,:source,:license,
-                 NULL,NULL,\'pending\',\'discovered\',NULL,NULL,NULL,:sri256,:sri384,:sri512,NULL,NULL,NULL,
+                 NULL,NULL,'pending','discovered',NULL,NULL,NULL,:sri256,:sri384,:sri512,NULL,NULL,NULL,
                  :seen,:created,:updated)
-             ON CONFLICT(provider_id,namespace,package_name,version,path) DO NOTHING'
+             ON CONFLICT(provider_id,namespace,package_name,version,path) DO NOTHING"
         );
         $touch = $this->db->prepare(
             'UPDATE resilience_cdn_artifacts
@@ -60,9 +60,9 @@ final class CdnjsCatalogSyncService
                AND version = :version AND path = :path'
         );
         $audit = $this->db->prepare(
-            'INSERT INTO resilience_cdn_audit_events
+            "INSERT INTO resilience_cdn_audit_events
                 (artifact_id,provider_id,action,actor_id,reason,policy_revision,metadata_json,created_at)
-             VALUES (NULL,\'cdnjs\',\'catalog_version_synced\',\'provider-sync:cdnjs\',:reason,:policy,:metadata,:created)'
+             VALUES (NULL,'cdnjs','catalog_version_synced','provider-sync:cdnjs',:reason,:policy,:metadata,:created)"
         );
 
         foreach ($versions as $version) {
@@ -91,7 +91,7 @@ final class CdnjsCatalogSyncService
                     $params = [
                         'id'=>self::uuid(),'provider'=>'cdnjs','namespace'=>'','package'=>$library,
                         'version'=>$version,'path'=>$file['path'],'immutable'=>$version,'source'=>$sourceUri,
-                        'license'=>$license,'redistribution'=>'pending','state'=>'discovered','sri256'=>$sri256,'sri384'=>$sri384,'sri512'=>$sri512,
+                        'license'=>$license,'sri256'=>$sri256,'sri384'=>$sri384,'sri512'=>$sri512,
                         'seen'=>$now,'created'=>$now,'updated'=>$now,
                     ];
                     $insert->execute($params);
@@ -103,7 +103,6 @@ final class CdnjsCatalogSyncService
                     $seen++;
                 }
                 $audit->execute([
-                    'provider'=>'cdnjs','action'=>'catalog_version_synced','actor'=>'provider-sync:cdnjs',
                     'reason'=>'Read-only official cdnjs catalog metadata synchronized; rights remain pending review.',
                     'policy'=>(string) $providerRow['policy_revision'],
                     'metadata'=>json_encode([
