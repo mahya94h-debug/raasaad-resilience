@@ -59,7 +59,7 @@ function robotsRefreshTests(PDO $pdo, App $app, array $serviceAuth): void
         $pdo->prepare("UPDATE resilience_sources SET robots_next_refresh_at = '2000-01-01T00:00:00Z' WHERE id = ?")
             ->execute([$sources['robots-refresh-down.example']]);
         $retry = (new RobotsPolicyRefreshService($pdo, static fn (string $host, string $path, int $maxBytes): array => [
-            'status'=>200,'headers'=>[],'body'=>"User-agent: *\nDisallow: /private\n",
+            'status'=>200,'headers'=>['content-type'=>'text/plain'],'body'=>"User-agent: *\nDisallow: /private\n",
         ]))->refresh(10);
         check($retry === ['processed'=>1,'available'=>1,'unavailable'=>0,'errors'=>0],
             'unavailable policy must be retried after its shorter backoff');
