@@ -57,7 +57,7 @@ final class NpmTarballValidator
                 if($type==='x' || $type==='L'){
                     if($headerSize>65536){throw new RuntimeException('npm tar metadata header exceeds its limit.');}
                     $payload=$this->readExact($stream,$headerSize);
-                    $this->skipPadding($stream,$headerSize);
+                    $this->skipBytes($stream,(512-($headerSize%512))%512);
                     if($type==='L'){
                         $pendingPath=rtrim($payload,"\0\n");
                         if($pendingPath===''){throw new RuntimeException('npm GNU long-name header is empty.');}
@@ -65,7 +65,7 @@ final class NpmTarballValidator
                         $pax=$this->parsePax($payload);
                         if(isset($pax['path'])){$pendingPath=$pax['path'];}
                         if(isset($pax['size'])){
-                            if(!preg_match('/^(0|[1-9][0-9]*)$/D',$pax['size'])){throw new RuntimeException('npm PAX size is invalid.');}
+                            if(strlen($pax['size'])>12 || !preg_match('/^(0|[1-9][0-9]*)$/D',$pax['size'])){throw new RuntimeException('npm PAX size is invalid.');}
                             $pendingSize=(int)$pax['size'];
                         }
                     }
@@ -77,7 +77,7 @@ final class NpmTarballValidator
                 $entryPath=$pendingPath??$headerPath;
                 $size=$pendingSize??$headerSize;
                 $pendingPath=null;$pendingSize=null;
-                $this->assertPackagePath($entryPath);
+                $this->assertPackagePath($entryPath,$type==='5');
                 if($type==='5' && $size!==0){throw new RuntimeException('npm tar directory entry has a non-zero size.');}
                 if($size>$this->maxEntryBytes){throw new RuntimeException('npm tar member exceeds the per-entry size limit.');}
                 $key=strtolower(rtrim($entryPath,'/'));
@@ -86,7 +86,7 @@ final class NpmTarballValidator
                 if($entries>$this->maxEntries){throw new RuntimeException('npm tarball entry count exceeds its limit.');}
                 $expanded+=$size;
                 if($expanded>$this->maxExpandedBytes){throw new RuntimeException('npm tarball expanded size exceeds its limit.');}
-                $this->skipPadding($stream,$size);
+                $this->skipEntryData($stream,$size);
             }
             if(!$ended || $entries<1){throw new RuntimeException('npm tarball is incomplete or contains no package files.');}
             if($expanded>0 && $expanded/$compressed>$this->maxCompressionRatio){
@@ -122,7 +122,7 @@ final class NpmTarballValidator
         return (int)octdec($raw);
     }
 
-    private function assertPackagePath(string $path): void
+    private function assertPackagePath(string $path,bool $directory): void
     {
         if($path==='' || strlen($path)>1024 || str_contains($path,"\0") ||
             str_contains($path,'\\') || str_starts_with($path,'/') ||
@@ -131,7 +131,7 @@ final class NpmTarballValidator
         }
         $trimmed=rtrim($path,'/');
         $segments=explode('/',$trimmed);
-        if($segments[0]!=='package' || count($segments)<2){
+        if($segments[0]!=='package' || (count($segments)<2 && !$directory)){
             throw new RuntimeException('npm tarball member is outside the package root.');
         }
         foreach($segments as $segment){
@@ -179,9 +179,13 @@ final class NpmTarballValidator
         return $data;
     }
 
-    private function skipPadding($stream,int $length): void
+    private function skipEntryData($stream,int $length): void
     {
-        $remaining=$length+(512-($length%512))%512;
+        $this->skipBytes($stream,$length+(512-($length%512))%512);
+    }
+
+    private function skipBytes($stream,int $remaining): void
+    {
         while($remaining>0){
             $chunk=gzread($stream,min(65536,$remaining));
             if($chunk===false || $chunk===''){throw new RuntimeException('npm tar member data is truncated.');}
