@@ -29,29 +29,11 @@ final class WarcResponseVerifier
         }
         $fields = [];
         foreach ($lines as $line) {
-            if (!preg_match('/^([A-Za-z][A-Za-z0-9-]*): ([\x20-\x7E]*)$/D', $line, $match)) {
-                throw new RuntimeException('Malformed WARC header field.');
-            }
-            $name = strtolower($match[1]);
-            if (array_key_exists($name, $fields)) {
-                throw new RuntimeException('Duplicate WARC header field.');
-            }
-            $fields[$name] = $match[2];
-        }
-
-        foreach (['warc-type','warc-record-id','warc-date','warc-target-uri','warc-block-digest','warc-payload-digest','content-type','content-length'] as $required) {
-            if (!isset($fields[$required])) {
-                throw new RuntimeException('Required WARC header field is missing.');
-            }
-        }
-        if ($fields['warc-type'] !== 'response' || $fields['content-type'] !== 'application/http; msgtype=response') {
-            throw new RuntimeException('WARC record is not an HTTP response.');
-        }
-        if (!preg_match('/^<urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}>$/iD', $fields['warc-record-id'])) {
-            throw new RuntimeException('Invalid WARC record identifier.');
-        }
+            $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $fields['warc-date'], new DateTimeZone('UTC'));
+        $dateErrors = DateTimeImmutable::getLastErrors();
         if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/D', $fields['warc-date']) ||
-            DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $fields['warc-date'], new DateTimeZone('UTC')) === false) {
+            $date === false || $date->format('Y-m-d\TH:i:s\Z') !== $fields['warc-date'] ||
+            ($dateErrors !== false && ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0))) {
             throw new RuntimeException('Invalid WARC timestamp.');
         }
         $target = $fields['warc-target-uri'];
@@ -92,7 +74,7 @@ final class WarcResponseVerifier
         }
         $httpFields = [];
         foreach ($httpLines as $line) {
-            if (!preg_match('/^([!#$%&\'*+.^_|~0-9A-Za-z-]+):[ \t]*([\x20-\x7E\t]*)$/D', $line, $match)) {
+            if (!preg_match('/^([!#$%&\'*+.^_|~0-9A-Za-z-]+):[ \t]*([\x20-\x7E\x80-\xFF\t]*)$/D', $line, $match)) {
                 throw new RuntimeException('Malformed embedded HTTP header.');
             }
             $name = strtolower($match[1]);
