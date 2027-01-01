@@ -46,14 +46,16 @@ try {
     cdxCheck($entry['offset'] === 0 && $entry['status'] === '200' && isset($entry['filename'], $entry['recordId']), 'CDXJ entry must include WARC locator and response metadata');
 
     $priorIndex = file_get_contents($indexPath);
-    $digests = iterator_to_array((new ContentAddressedFilesystemStore($root, true))->digests(), false);
-    $corruptPath = $root . '/' . substr($digests[0], 0, 2) . '/' . $digests[0];
-    file_put_contents($corruptPath, 'corrupt');
+    $invalidStream = fopen('php://temp', 'w+b');
+    fwrite($invalidStream, 'not a WARC response');
+    rewind($invalidStream);
+    $store->putStream($invalidStream, 128);
+    fclose($invalidStream);
     try {
         $builder->rebuild($indexPath, 1);
-        throw new RuntimeException('corrupt WARC object must abort index rebuild');
+        throw new RuntimeException('invalid WARC object must abort index rebuild');
     } catch (RuntimeException $e) {
-        if ($e->getMessage() === 'corrupt WARC object must abort index rebuild') {
+        if ($e->getMessage() === 'invalid WARC object must abort index rebuild') {
             throw $e;
         }
     }
