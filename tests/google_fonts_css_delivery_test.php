@@ -66,6 +66,16 @@ function googleFontsCssDeliveryTests(PDO $pdo): void
     $app=new App($pdo);
     $headers=['Host'=>'cdn.raasaad.ir'];
     $url='/fonts/google/Roboto/'.$cssHash.'.css';
+    $availability=$app->handle('GET','/v1/cdn/fonts/google/availability',$headers,'',['family'=>'Roboto']);
+    if($availability['status']!==200 || $availability['body']['family']!=='Roboto' ||
+        $availability['body']['versions'][0]['faces']['total']!==2 ||
+        $availability['body']['versions'][0]['faces']['available']!==2 ||
+        $availability['body']['versions'][0]['faces']['complete']!==true ||
+        $availability['body']['versions'][0]['stylesheetUrl']!=='https://cdn.raasaad.ir/fonts/google/Roboto/'.$cssHash.'.css') {
+        throw new RuntimeException('Google Fonts availability must publish a stylesheet URL only when every exact local face is verified.');
+    }
+    $wrongAvailabilityHost=$app->handle('GET','/v1/cdn/fonts/google/availability',['Host'=>'raasaad.ir'],'',['family'=>'Roboto']);
+    if($wrongAvailabilityHost['status']!==421) throw new RuntimeException('Google Fonts availability must be restricted to the CDN hostname.');
     $served=$app->handle('GET',$url,$headers,'');
     if($served['status']!==200 || !str_contains($served['body'],"font-family: 'Roboto'") ||
         !str_contains($served['body'],'font-weight: 400') ||
@@ -92,6 +102,13 @@ function googleFontsCssDeliveryTests(PDO $pdo): void
 
     $pdo->prepare("UPDATE resilience_cdn_artifacts SET state='discovered',redistribution_status='pending' WHERE id=:id")
         ->execute(['id'=>$fonts[1]['id']]);
+    $partialAvailability=$app->handle('GET','/v1/cdn/fonts/google/availability',$headers,'',['family'=>'Roboto']);
+    if($partialAvailability['status']!==200 ||
+        $partialAvailability['body']['versions'][0]['faces']['available']!==1 ||
+        $partialAvailability['body']['versions'][0]['faces']['complete']!==false ||
+        $partialAvailability['body']['versions'][0]['stylesheetUrl']!==null) {
+        throw new RuntimeException('Google Fonts availability must withhold the stylesheet URL when even one face is not locally available.');
+    }
     $partial=$app->handle('GET',$url,$headers,'');
     if($partial['status']!==503 || str_contains((string)$partial['body'],'fonts.gstatic.com')) {
         throw new RuntimeException('Google Fonts CSS must fail closed instead of returning a partial sheet or external fallback.');
