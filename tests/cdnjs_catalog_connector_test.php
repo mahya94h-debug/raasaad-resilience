@@ -14,8 +14,11 @@ function cdnjsCatalogConnectorTests(): void
             $requests[] = [$host,$path,$ip,$maxBytes];
             if (str_starts_with($path, '/libraries?')) {
                 return ['status'=>200,'headers'=>[],'body'=>json_encode([
-                    'total'=>1,'available'=>4710,
-                    'results'=>[['name'=>'jquery','latest'=>'https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js','version'=>'3.7.1','description'=>'DOM library']],
+                    'total'=>2,'available'=>4710,
+                    'results'=>[
+                        ['name'=>'jquery','latest'=>'https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js','version'=>'3.7.1','description'=>'DOM library'],
+                        ['name'=>'evil-lib','latest'=>'https://evil.example/asset.js','version'=>'1.0.0','description'=>'untrusted latest URL'],
+                    ],
                 ],JSON_THROW_ON_ERROR)];
             }
             if (str_starts_with($path, '/libraries/jquery?')) {
@@ -37,8 +40,9 @@ function cdnjsCatalogConnectorTests(): void
     );
     $connector = new CdnjsCatalogConnector($fetcher);
     $search = $connector->searchLibraries('jquery',5);
-    check($search['total'] === 1 && $search['available'] === 4710, 'cdnjs search should return bounded catalog counts');
+    check($search['total'] === 2 && $search['available'] === 4710, 'cdnjs search should return bounded catalog counts');
     check($search['results'][0]['name'] === 'jquery', 'cdnjs search should normalize library names');
+    check($search['results'][1]['latest_url'] === null, 'untrusted latest URLs must not be surfaced as approved provider URLs');
     $library = $connector->getLibrary('jquery');
     check($library['versions'] === ['3.7.1','3.7.0'], 'cdnjs library lookup should return exact version list');
     $files = $connector->getVersionFiles('jquery','3.7.1');
