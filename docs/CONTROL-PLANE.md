@@ -23,16 +23,20 @@ The default local database is `var/resilience.sqlite`. It is created with restri
 
 - `GET /health/live` — process liveness, no credentials.
 - `GET /health/ready` — database readiness, no credentials.
-- `POST /v1/sources` — authenticated source registration; new sources always start as `pending_review`.
+- `POST /v1/sources` — authenticated global source registration; new sources always start as `pending_review`.
+- `POST /v1/tenants/{tenantId}/site-claims` — create a DNS TXT ownership challenge (maximum 10 pending claims per tenant).
+- `GET /v1/tenants/{tenantId}/site-claims/{claimId}` — read a claim within its tenant boundary.
+- `POST /v1/tenants/{tenantId}/site-claims/{claimId}/verify` — verify the exact TXT token and create a tenant-owned source in `pending_review`.
 - `GET /v1/sources` — authenticated source inventory.
 - `POST /v1/captures` — authenticated queue request for an active source and relative path.
-- `GET /v1/captures/{uuid}` — authenticated capture status.
+- `GET /v1/captures/{uuid}` — authenticated global-source capture status.
+- `GET /v1/tenants/{tenantId}/captures/{uuid}` — tenant-scoped capture status.
 
 All non-health endpoints require `Authorization: Bearer <service-token>`. Set a random token with at least 32 characters and deliver it through a secret manager, never source control.
 
 ## Current limitations
 
 - No network fetcher or worker is implemented. A queued capture is only a durable request record.
-- Source approval is intentionally an operator-controlled state transition; no public self-approval route exists.
-- No user-facing RaaSaaD integration, DNS ownership verification, object storage, malware scanning, WARC writer, retention worker or restore workflow exists yet.
+- Source approval is intentionally an operator-controlled state transition; DNS ownership proof does not auto-approve capture. The TXT challenge is one-time, expires after 24 hours, and only its SHA-256 hash is stored.
+- No user-facing RaaSaaD integration, object storage, malware scanning, WARC writer, retention worker or restore workflow exists yet. The DNS claim API is internal and must only be called by RaaSaaD after authenticating the user and binding tenantId to that user's immutable account ID.
 - Do not expose this service publicly or store customer backups in it.
