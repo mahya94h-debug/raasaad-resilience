@@ -15,7 +15,9 @@ Keep important, lawfully accessible digital knowledge available during outages, 
 - **Website Backup:** opt-in, authenticated backups for site owners; encrypted in transit and at rest.
 - **Recovery:** documented, tested restoration workflows for participating sites.
 - **CDN & Package Mirror (in development):** a domestic, version-pinned mirror for eligible public web dependencies (JavaScript, CSS, fonts and package artifacts), with cdnjs catalog synchronization, an npm replication-feed follower, rights review, integrity verification and developer migration guidance. Provider workers remain disabled until reviewed staging activation.
-  - Guides: [CDN developer guide](docs/CDN-DEVELOPER-GUIDE.md), [npm local registry](docs/NPM-LOCAL-REGISTRY.md), [npm tarball validation](docs/NPM-TARBALL-VALIDATION.md), [private npm package file extraction](docs/NPM-PACKAGE-FILE-EXTRACTION.md), [Google Fonts discovery](docs/GOOGLE-FONTS-DISCOVERY.md).
+  - Guides: [CDN developer guide](docs/CDN-DEVELOPER-GUIDE.md
+- docs/CDN-SITE-AUDIT.md — offline site dependency inventory; zero network requests and no automatic rewrites.
+- bin/audit-site-cdn-dependencies.php — scan a local build before migrating external CDN references.), [npm local registry](docs/NPM-LOCAL-REGISTRY.md), [npm tarball validation](docs/NPM-TARBALL-VALIDATION.md), [private npm package file extraction](docs/NPM-PACKAGE-FILE-EXTRACTION.md), [Google Fonts discovery](docs/GOOGLE-FONTS-DISCOVERY.md).
 - **Distribution:** resilient delivery of approved public material from multiple independent storage locations.
 - **Public API:** stable interfaces for RaaSaaD applications and approved integrations.
 
