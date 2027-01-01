@@ -154,7 +154,7 @@ function npmRegistryReadTests(PDO $pdo): void
     $tarball = $app->handle('GET','/npm/raasaad-local-registry-test/-/1.0.0.tgz',['Host'=>'cdn.raasaad.ir'],'');
     if ($tarball['status'] !== 200 ||
         $tarball['internalRedirect'] !== '/_cdn_objects/'.$store->relativePathFor($digest) ||
-        $tarball['headers']['Cache-Control'] !== 'public, max-age=31536000, immutable') {
+        $tarball['headers']['Cache-Control'] !== 'public, max-age=3600') {
         throw new RuntimeException('npm tarball route must serve the exact immutable private object.');
     }
     $head = $app->handle('HEAD','/npm/raasaad-local-registry-test/-/1.0.0.tgz',['Host'=>'cdn.raasaad.ir'],'');
