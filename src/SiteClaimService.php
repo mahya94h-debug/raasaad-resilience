@@ -159,6 +159,13 @@ final class SiteClaimService
         ]);
     }
 
+    public function list(string $tenantId): array
+    {
+        $stmt = $this->db->prepare('SELECT id, host, status, created_at AS "createdAt", expires_at AS "expiresAt", verified_at AS "verifiedAt", source_id AS "sourceId" FROM resilience_site_claims WHERE tenant_id = :tenant ORDER BY created_at DESC LIMIT 50');
+        $stmt->execute(['tenant'=>$tenantId]);
+        return $this->response(200, ['data'=>$stmt->fetchAll()]);
+    }
+
     public function get(string $tenantId, string $claimId): array
     {
         $stmt = $this->db->prepare('SELECT id, host, status, created_at AS "createdAt", expires_at AS "expiresAt", verified_at AS "verifiedAt", source_id AS "sourceId" FROM resilience_site_claims WHERE id = :id AND tenant_id = :tenant');

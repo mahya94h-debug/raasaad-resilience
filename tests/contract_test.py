@@ -25,6 +25,11 @@ class ArchiveContractTests(unittest.TestCase):
             self.assertIn('serviceBearer', operation['security'][0])
             self.assertTrue(any(p['name'] == 'tenantId' and p['in'] == 'path' for p in operation['parameters']))
 
+    def test_tenant_claim_list_is_authenticated(self):
+        operation = SPEC['paths']['/v1/tenants/{tenantId}/site-claims']['get']
+        self.assertIn('serviceBearer', operation['security'][0])
+        self.assertTrue(any(p['name'] == 'tenantId' and p['in'] == 'path' for p in operation['parameters']))
+
     def test_capture_schema_supports_tenant_binding(self):
         schema = SPEC['components']['schemas']['CaptureCreate']
         self.assertIn('tenantId', schema['properties'])

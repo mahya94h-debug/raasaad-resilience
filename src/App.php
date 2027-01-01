@@ -86,6 +86,9 @@ final class App
                 return $this->response(401, ['error' => 'unauthorized']);
             }
 
+            if ($method === 'GET' && preg_match('#^/v1/tenants/([A-Za-z0-9_-]{1,64})/site-claims$#D', $path, $match)) {
+                return $this->siteClaims->list($match[1]);
+            }
             if ($method === 'POST' && preg_match('#^/v1/tenants/([A-Za-z0-9_-]{1,64})/site-claims$#D', $path, $match)) {
                 return $this->siteClaims->create($match[1], $rawBody);
             }
