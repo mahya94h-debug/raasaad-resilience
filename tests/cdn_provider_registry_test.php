@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Raasaad\\Resilience\\CdnProviderRegistry;
+use Raasaad\Resilience\CdnProviderRegistry;
 
 function cdnProviderRegistryTests(PDO $pdo): void
 {
