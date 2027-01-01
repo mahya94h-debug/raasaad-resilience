@@ -12,6 +12,8 @@ final class JsDelivrMetadataSyncService
 {
     private const MAX_ATTEMPTS = 5;
     private const LEASE_SECONDS = 300;
+    private const MAX_PENDING_JOBS = 5000;
+    private const MAX_METADATA_STORAGE_BYTES = 1073741824;
 
     public function __construct(private PDO $db,private JsDelivrDataConnector $connector)
     {
@@ -19,7 +21,7 @@ final class JsDelivrMetadataSyncService
         $this->db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
     }
 
-    /** @return array{status:string,queued:int,processed:int,fetched:int,unsupported:int,retried:int,failed:int,cancelled:int,remaining:int} */
+    /** @return array{status:string,queued:int,processed:int,fetched:int,unsupported:int,retried:int,failed:int,cancelled:int,remaining:int,backpressure:bool} */
     public function syncBatch(int $limit=5): array
     {
         if($limit<1 || $limit>20) throw new RuntimeException('jsDelivr metadata batch must be between 1 and 20 candidates.');
@@ -29,10 +31,14 @@ final class JsDelivrMetadataSyncService
         $enabled=[];
         foreach($providers as $provider) $enabled[$provider['provider_id']]=(int)$provider['enabled']===1;
         if(!($enabled['npm']??false) || !($enabled['jsdelivr']??false)) {
-            return ['status'=>'disabled','queued'=>0,'processed'=>0,'fetched'=>0,'unsupported'=>0,'retried'=>0,'failed'=>0,'cancelled'=>0,'remaining'=>0];
+            return ['status'=>'disabled','queued'=>0,'processed'=>0,'fetched'=>0,'unsupported'=>0,'retried'=>0,'failed'=>0,'cancelled'=>0,'remaining'=>0,'backpressure'=>false];
         }
 
         $now=gmdate('c');
+        $pendingCount=(int)$this->db->query(
+            "SELECT COUNT(*) FROM resilience_jsdelivr_metadata_queue WHERE status IN ('pending','processing')"
+        )->fetchColumn();
+        $enqueueLimit=min($limit,max(0,self::MAX_PENDING_JOBS-$pendingCount));
         $enqueue=$this->db->prepare(
             "INSERT OR IGNORE INTO resilience_jsdelivr_metadata_queue
              (artifact_id,package_name,version,status,attempts,available_at,created_at,updated_at)
@@ -49,9 +55,9 @@ final class JsDelivrMetadataSyncService
         $enqueue->bindValue(':available',$now);
         $enqueue->bindValue(':created',$now);
         $enqueue->bindValue(':updated',$now);
-        $enqueue->bindValue(':limit',$limit,PDO::PARAM_INT);
-        $enqueue->execute();
-        $queued=$enqueue->rowCount();
+        $enqueue->bindValue(':limit',$enqueueLimit,PDO::PARAM_INT);
+        if($enqueueLimit>0) $enqueue->execute();
+        $queued=$enqueueLimit>0?$enqueue->rowCount():0;
 
         $result=['status'=>'ok','queued'=>$queued,'processed'=>0,'fetched'=>0,'unsupported'=>0,'retried'=>0,'failed'=>0,'remaining'=>0];
         for($i=0;$i<$limit;$i++) {
@@ -175,6 +181,17 @@ final class JsDelivrMetadataSyncService
                 $this->db->commit();
                 return false;
             }
+            $storedBytes=(int)$this->db->query(
+                "SELECT COALESCE(SUM(length(metadata_json)),0) FROM resilience_jsdelivr_package_metadata"
+            )->fetchColumn();
+            $existingBytesQuery=$this->db->prepare(
+                "SELECT COALESCE(length(metadata_json),0) FROM resilience_jsdelivr_package_metadata WHERE artifact_id=:id"
+            );
+            $existingBytesQuery->execute(['id'=>$job['artifact_id']]);
+            $existingBytes=(int)$existingBytesQuery->fetchColumn();
+            if($storedBytes-$existingBytes+strlen($json)>self::MAX_METADATA_STORAGE_BYTES) {
+                throw new RuntimeException('jsDelivr metadata storage quota reached.',507);
+            }
             $save=$this->db->prepare(
                 "INSERT INTO resilience_jsdelivr_package_metadata
                  (artifact_id,package_name,version,file_count,total_bytes,default_path,metadata_sha256,metadata_json,fetched_at,updated_at)
@@ -239,6 +256,7 @@ final class JsDelivrMetadataSyncService
             $httpStatus=$error->getCode();
             if(!$eligible) { $status='cancelled'; $available=null; $code='candidate_no_longer_eligible'; }
             elseif(in_array($httpStatus,[403,404],true)) { $status='unsupported'; $available=null; $code=$httpStatus===403?'package_over_provider_limit':'package_not_available'; }
+            elseif($httpStatus===507) { $status='failed'; $available=null; $code='metadata_storage_quota'; }
             elseif((int)$row['attempts']>=self::MAX_ATTEMPTS) { $status='failed'; $available=null; $code='metadata_fetch_failed'; }
             else {
                 $status='pending';
