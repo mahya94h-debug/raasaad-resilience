@@ -75,6 +75,7 @@ final class GoogleFontsAvailabilityService
                     $artifact['media_type']==='font/woff2' && (int)$artifact['byte_size']>=4 &&
                     preg_match('/^[a-f0-9]{64}$/D',(string)$artifact['sha256']) &&
                     hash_equals((string)$artifact['sha256'],(string)$artifact['object_key']) &&
+                    $this->store->verify((string)$artifact['sha256']) &&
                     $this->store->isPresent((string)$artifact['sha256'],(int)$artifact['byte_size']);
                 if($isAvailable) $available++;
                 $faceResults[]=[
