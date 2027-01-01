@@ -19,6 +19,7 @@ final class NpmPackageFileExtractionService
 
     private PDO $db;
     private string $quarantineRoot;
+    private $scanner;
 
     public function __construct(
         PDO $db,
@@ -33,6 +34,7 @@ final class NpmPackageFileExtractionService
         $this->db=$db;
         $this->db->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
         $this->db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
+        $this->scanner=$scanner;
         $this->quarantineRoot=rtrim($quarantineRoot,DIRECTORY_SEPARATOR);
         if(!is_dir($this->quarantineRoot) && !mkdir($this->quarantineRoot,0700,true) && !is_dir($this->quarantineRoot)) {
             throw new RuntimeException('npm extraction quarantine directory cannot be created.');
@@ -52,6 +54,11 @@ final class NpmPackageFileExtractionService
         @chmod($lockPath,0600);
         if(!flock($lock,LOCK_EX|LOCK_NB)) {fclose($lock);throw new RuntimeException('npm package extraction is already running.');}
 
+        $quotaLockPath=$this->quarantineRoot.DIRECTORY_SEPARATOR.'npm-extraction-quota.lock';
+        $quotaLock=@fopen($quotaLockPath,'c');
+        if($quotaLock===false) {flock($lock,LOCK_UN);fclose($lock);throw new RuntimeException('Cannot open npm extraction quota lock.');}
+        @chmod($quotaLockPath,0600);
+        if(!flock($quotaLock,LOCK_EX)) {fclose($quotaLock);flock($lock,LOCK_UN);fclose($lock);throw new RuntimeException('Cannot acquire npm extraction quota lock.');}
         $archivePath=null;
         $runStarted=false;
         $counters=['files_seen'=>0,'files_stored'=>0,'files_skipped'=>0,'bytes_stored'=>0];
@@ -71,7 +78,6 @@ final class NpmPackageFileExtractionService
             $existingRun->execute(['id'=>$artifactId]);
             $previous=$existingRun->fetch();
             if($previous && $previous['status']==='completed') {
-                flock($lock,LOCK_UN);fclose($lock);
                 return ['status'=>'already_extracted','files_seen'=>(int)$previous['files_seen'],
                     'files_stored'=>(int)$previous['files_stored'],'files_skipped'=>(int)$previous['files_skipped'],
                     'bytes_stored'=>(int)$previous['bytes_stored']];
@@ -108,7 +114,7 @@ final class NpmPackageFileExtractionService
                     $artifactId,$parent,&$counters,&$globalBytes,&$packageFiles,&$packageBytes,&$quotaReached
                 ): void {
                     $counters['files_seen']++;
-                    if(!$this->parentStillEligible($artifactId)) {
+                    if(!$this->parentStillEligible($artifactId,$parent)) {
                         throw new RuntimeException('npm parent rights or provider eligibility changed during extraction.');
                     }
                     $mediaType=$this->mediaTypeForPath($relativePath);
@@ -195,6 +201,7 @@ final class NpmPackageFileExtractionService
 
             $fresh=$this->loadEligibleParent($artifactId);
             if(!$fresh) {
+                $this->quarantineFilesIfParentRightsRevoked($artifactId);
                 $this->db->prepare(
                     "UPDATE resilience_npm_package_files SET state='quarantined',redistribution_status='revoked',updated_at=:updated
                      WHERE parent_artifact_id=:id AND state='pending_rights_review'"
@@ -221,6 +228,7 @@ final class NpmPackageFileExtractionService
                 $counters+['status'=>$status,'quota_reached'=>$quotaReached]);
             return ['status'=>$status]+$counters;
         } catch(Throwable $e) {
+            $this->quarantineFilesIfParentRightsRevoked($artifactId);
             if($runStarted) {
                 $now=gmdate('c');
                 $this->db->prepare(
@@ -237,6 +245,8 @@ final class NpmPackageFileExtractionService
             throw $e;
         } finally {
             if(is_string($archivePath) && is_file($archivePath) && !is_link($archivePath)) @unlink($archivePath);
+            flock($quotaLock,LOCK_UN);
+            fclose($quotaLock);
             flock($lock,LOCK_UN);
             fclose($lock);
         }
@@ -246,7 +256,7 @@ final class NpmPackageFileExtractionService
     {
         $stmt=$this->db->prepare(
             "SELECT a.id,a.package_name,a.version,a.sha256,a.object_key,a.byte_size,a.state,a.redistribution_status,
-                    a.license_id,a.license_evidence_uri,p.policy_revision,p.enabled
+                    a.license_id,a.license_evidence_uri,a.source_uri,p.policy_revision,p.enabled
              FROM resilience_cdn_artifacts a
              JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id
              WHERE a.id=:id AND a.provider_id='npm' AND a.path='package.tgz'
@@ -258,19 +268,37 @@ final class NpmPackageFileExtractionService
         return $row?:null;
     }
 
-    private function parentStillEligible(string $artifactId): bool
+    private function parentStillEligible(string $artifactId,array $original): bool
     {
-        return $this->loadEligibleParent($artifactId)!==null;
+        $fresh=$this->loadEligibleParent($artifactId);
+        if(!$fresh) return false;
+        foreach(['package_name','version','sha256','object_key','byte_size','license_id','license_evidence_uri','source_uri','policy_revision'] as $field) {
+            if(!hash_equals((string)($original[$field]??''),(string)($fresh[$field]??''))) return false;
+        }
+        return true;
+    }
+
+    private function quarantineFilesIfParentRightsRevoked(string $artifactId): void
+    {
+        $query=$this->db->prepare('SELECT state,redistribution_status FROM resilience_cdn_artifacts WHERE id=:id');
+        $query->execute(['id'=>$artifactId]);
+        $parent=$query->fetch();
+        if(!$parent || $parent['state']==='available_verified' && $parent['redistribution_status']==='approved') return;
+        $this->db->prepare(
+            "UPDATE resilience_npm_package_files SET state='quarantined',redistribution_status='revoked',updated_at=:updated
+             WHERE parent_artifact_id=:id AND state='pending_rights_review'"
+        )->execute(['updated'=>gmdate('c'),'id'=>$artifactId]);
     }
 
     private function materializeParentArchive(array $parent): string
     {
         $path=tempnam($this->quarantineRoot,'npm-archive-');
         if($path===false) throw new RuntimeException('Cannot allocate private npm archive copy.');
+        if(realpath(dirname($path))!==realpath($this->quarantineRoot)) {if(is_file($path))@unlink($path);throw new RuntimeException('Private npm archive copy escaped its quarantine directory.');}
         @chmod($path,0600);
         $input=$this->store->open((string)$parent['sha256']);
         $output=@fopen($path,'wb');
-        if($output===false) { @unlink($path); throw new RuntimeException('Cannot open private npm archive copy.'); }
+        if($output===false) { fclose($input); @unlink($path); throw new RuntimeException('Cannot open private npm archive copy.'); }
         $hash=hash_init('sha256');$bytes=0;
         try {
             while(!feof($input)) {
