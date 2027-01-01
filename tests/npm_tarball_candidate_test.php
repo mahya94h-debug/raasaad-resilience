@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Raasaad\\Resilience\\NpmTarballCandidateService;
+use Raasaad\Resilience\NpmTarballCandidateService;
 
 function npmTarballCandidateTests(PDO $pdo): void
 {
