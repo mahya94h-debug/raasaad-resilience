@@ -38,7 +38,7 @@ final class JsdelivrCatalogSyncService
             throw new RuntimeException('Stored npm package metadata does not match the requested package.');
 
         $q=$this->db->prepare(
-            "SELECT m.version,m.metadata_sha256,m.metadata_json
+            "SELECT m.version,m.file_count,m.default_path,m.metadata_sha256,m.metadata_json
              FROM resilience_jsdelivr_package_metadata m
              JOIN resilience_cdn_artifacts a ON a.id=m.artifact_id
              WHERE m.package_name=:package AND a.provider_id='npm' AND a.path='package.tgz'
@@ -53,7 +53,7 @@ final class JsdelivrCatalogSyncService
             try{$meta=json_decode((string)$row['metadata_json'],true,64,JSON_THROW_ON_ERROR);}
             catch(\JsonException){throw new RuntimeException('Stored jsDelivr metadata JSON is invalid.');}
             if(!is_array($meta)||($meta['type']??null)!=='npm'||($meta['name']??null)!==$package||
-                ($meta['version']??null)!==$row['version']||!is_array($meta['files']??null)||!array_is_list($meta['files']))
+                ($meta['version']??null)!==$row['version']||!is_array($meta['files']??null)||!array_is_list($meta['files'])||count($meta['files'])!==(int)$row['file_count']||($meta['default']??null)!==$row['default_path'])
                 throw new RuntimeException('Stored jsDelivr metadata does not match its exact package/version.');
             $snapshots[(string)$row['version']]=$meta;
         }
@@ -68,13 +68,15 @@ final class JsdelivrCatalogSyncService
             $meta=$snapshots[$version];$remoteFiles=[];
             foreach($meta['files'] as $file){
                 if(!is_array($file)||!is_string($file['name']??null))continue;
-                $remoteFiles[]=['path'=>ltrim($file['name'],'/'),'hash'=>(string)($file['sha256_base64']??''),'size'=>(int)($file['size']??-1)];
+                if(!str_starts_with($file['name'],'/')||str_starts_with($file['name'],'//'))throw new RuntimeException('Stored jsDelivr file path is not a canonical package-relative path.');
+                $remoteFiles[]=['path'=>substr($file['name'],1),'hash'=>(string)($file['sha256_base64']??''),'size'=>(int)($file['size']??-1)];
             }
             $entrypoints=[
-                'js'=>isset($meta['entrypoints']['js']['file'])?ltrim((string)$meta['entrypoints']['js']['file'],'/'):null,
-                'css'=>isset($meta['entrypoints']['css']['file'])?ltrim((string)$meta['entrypoints']['css']['file'],'/'):null,
+                'js'=>isset($meta['entrypoints']['js']['file'])?substr((string)$meta['entrypoints']['js']['file'],1):null,
+                'css'=>isset($meta['entrypoints']['css']['file'])?substr((string)$meta['entrypoints']['css']['file'],1):null,
             ];
-            $default=is_string($meta['default']??null)?ltrim($meta['default'],'/'):null;
+            if(is_string($meta['default']??null)&&(!str_starts_with($meta['default'],'/')||str_starts_with($meta['default'],'//')))throw new RuntimeException('Stored jsDelivr default path is not canonical.');
+            $default=is_string($meta['default']??null)?substr($meta['default'],1):null;
             $files=$this->selectStaticFiles($remoteFiles,$default,$entrypoints,$maxFilesPerVersion);
             $manifest=$npm['versions'][$version]??[];$license=$manifest['license']??null;
             $licenseId=is_string($license)&&strlen($license)<=120?$license:null;
@@ -147,13 +149,15 @@ final class JsdelivrCatalogSyncService
 
     private function selectStaticFiles(array $files,?string $default,array $entrypoints,int $limit): array
     {
-        $map=[];
+        $map=[];$caseSeen=[];
         foreach($files as $f){
             if(!is_string($f['path']??null)||!$this->validFilePath($f['path'])||!is_string($f['hash']??null)||
                 !is_int($f['size']??null)||$f['size']<1||$f['size']>self::MAX_FILE_BYTES)continue;
             if(!in_array(strtolower(pathinfo($f['path'],PATHINFO_EXTENSION)),self::EXTENSIONS,true))continue;
             $hash=base64_decode($f['hash'],true);if($hash===false||strlen($hash)!==32)continue;
-            $map[$f['path']]=$f;
+            $fold=strtolower($f['path']);
+            if(isset($caseSeen[$fold])&&$caseSeen[$fold]!==$f['path'])throw new RuntimeException('jsDelivr static file manifest contains case-colliding paths.');
+            $caseSeen[$fold]=$f['path'];$map[$f['path']]=$f;
         }
         $priority=[];foreach([$entrypoints['js']??null,$entrypoints['css']??null,$default] as $p)if(is_string($p)&&isset($map[$p]))$priority[]=$p;
         $paths=array_values(array_unique(array_merge($priority,array_keys($map))));
