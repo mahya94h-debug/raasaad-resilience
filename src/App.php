@@ -106,6 +106,9 @@ final class App
             if ($method === 'POST' && preg_match('#^/v1/operator/sources/([0-9a-f-]{36})/decision$#iD', $path, $match)) {
                 return (new SourceReviewService($this->db))->decide($match[1], $rawBody, $headers);
             }
+            if ($method === 'POST' && preg_match('#^/v1/operator/sources/([0-9a-f-]{36})/robots-policy$#iD', $path, $match)) {
+                return (new RobotsPolicyIngestionService($this->db))->ingest($match[1], $rawBody, $headers);
+            }
             if ($workerRoute) {
                 $worker = new CaptureLeaseService($this->db);
                 if ($method === 'POST' && $path === '/v1/worker/captures/claim') {

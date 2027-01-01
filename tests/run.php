@@ -143,6 +143,9 @@ operatorReviewTests($pdo, $app, $auth);
 require __DIR__ . '/robots_policy_test.php';
 robotsPolicyTests();
 
+require __DIR__ . '/robots_ingestion_test.php';
+robotsIngestionTests($pdo, $app, $auth);
+
 require __DIR__ . '/capture_lease_test.php';
 captureLeaseTests($pdo, $app, $auth);
 

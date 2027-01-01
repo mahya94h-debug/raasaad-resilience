@@ -41,17 +41,38 @@ final class CaptureLeaseService
             $terminalize->execute(['now'=>$now,'max_attempts'=>self::MAX_ATTEMPTS]);
 
             $candidate = $this->db->prepare(
-                "SELECT c.id, c.source_id, c.path, c.attempt_count, s.host, s.tenant_id, s.max_requests_per_minute, s.robots_crawl_delay_seconds
+                "SELECT c.id, c.source_id, c.path, c.attempt_count, s.host, s.tenant_id, s.max_requests_per_minute, s.robots_crawl_delay_seconds,
+                        s.robots_required, s.robots_policy_content
                  FROM resilience_captures c
                  INNER JOIN resilience_sources s ON s.id = c.source_id
                  WHERE s.status = 'active'
+                   AND (s.robots_required = 0 OR (s.robots_policy_status = 'available' AND s.robots_policy_content IS NOT NULL))
                    AND (s.next_request_at IS NULL OR s.next_request_at <= :now)
                    AND (c.status = 'queued' OR (c.status = 'fetching' AND c.lease_expires_at <= :now))
                    AND c.attempt_count < :max_attempts
-                 ORDER BY c.created_at ASC, c.id ASC LIMIT 1"
+                 ORDER BY c.created_at ASC, c.id ASC LIMIT 100"
             );
             $candidate->execute(['now'=>$now, 'max_attempts'=>self::MAX_ATTEMPTS]);
-            $job = $candidate->fetch();
+            $jobs = $candidate->fetchAll();
+            $job = null;
+            foreach ($jobs as $candidateJob) {
+                if ((int) $candidateJob['robots_required'] === 1) {
+                    $robots = new RobotsPolicy((string) $candidateJob['robots_policy_content'], 'RaaSaaD-Crawler/1.0');
+                    if (!$robots->allows((string) $candidateJob['path'])) {
+                        $reject = $this->db->prepare(
+                            "UPDATE resilience_captures
+                             SET status = 'rejected', completed_at = :now,
+                                 lease_token_hash = NULL, lease_expires_at = NULL,
+                                 last_error_code = 'robots_disallowed'
+                             WHERE id = :id AND status IN ('queued','fetching')"
+                        );
+                        $reject->execute(['now'=>$now, 'id'=>$candidateJob['id']]);
+                        continue;
+                    }
+                }
+                $job = $candidateJob;
+                break;
+            }
             if (!$job) {
                 $this->db->commit();
                 return $this->response(204, ['status'=>'empty']);
@@ -68,7 +89,8 @@ final class CaptureLeaseService
                    AND attempt_count < :max_attempts
                    AND (status = 'queued' OR (status = 'fetching' AND lease_expires_at <= :now))
                    AND EXISTS (SELECT 1 FROM resilience_sources s
-                               WHERE s.id = resilience_captures.source_id AND s.status = 'active')"
+                               WHERE s.id = resilience_captures.source_id AND s.status = 'active'
+                                 AND (s.robots_required = 0 OR s.robots_policy_status = 'available'))"
             );
             $update->execute([
                 'lease_hash'=>$leaseHash, 'expires'=>$expires, 'id'=>$job['id'],
