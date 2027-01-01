@@ -19,7 +19,7 @@ final class CdnCatalogReadService
     {
         if (!$this->cdnHost($headers)) { return $this->response(421,['error'=>'cdn_host_required']); }
         $term=is_string($query['q']??null)?trim($query['q']):'';
-        $provider=is_string($query['provider']??null)?trim($query['provider']):'';
+        $provider=is_string($query['provider']??null)?strtolower(trim($query['provider'])):'';
         $limit=filter_var($query['limit']??'50',FILTER_VALIDATE_INT);
         if (strlen($term)<2 || strlen($term)>120 || preg_match('/[\x00-\x1F\x7F]/',$term) ||
             $limit===false || $limit<1 || $limit>100) {
