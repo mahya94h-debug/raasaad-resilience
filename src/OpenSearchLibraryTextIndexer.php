@@ -85,6 +85,22 @@ final class OpenSearchLibraryTextIndexer
         return $results;
     }
 
+    /** Idempotent removal of a single library document from the private index. */
+    public function deleteDocument(string $documentId): void
+    {
+        if (!preg_match('/^[0-9a-f-]{36}$/iD', $documentId)) {
+            throw new RuntimeException('Invalid library document identity for deletion.');
+        }
+        $response = $this->request('DELETE', '/' . rawurlencode($this->index) . '/_doc/' . rawurlencode($documentId));
+        if ($response['status'] >= 200 && $response['status'] < 300) {
+            return;
+        }
+        if ($response['status'] === 404) {
+            return;
+        }
+        throw new RuntimeException('OpenSearch library document deletion failed with status ' . $response['status'] . '.');
+    }
+
     private function ensureIndex(): void
     {
         if ($this->indexReady) { return; }
