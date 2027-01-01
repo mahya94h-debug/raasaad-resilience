@@ -57,7 +57,7 @@ The configured root must be outside every web-served document root and writable 
 
 ## One-shot capture worker
 
-The repository now includes a one-lease worker command at `php bin/worker-once.php`. It claims at most one lease, fetches the approved host/path through `SafeHttpFetcher`, writes bytes to the private content-addressed store, and acknowledges the SHA-256 digest. Fetch/storage failures are reported through the lease failure endpoint using bounded error codes. A lost completion response leaves the immutable object in place; a later retry deduplicates by digest.
+The repository now includes a one-lease worker command at `php bin/worker-once.php`. It claims at most one lease, fetches the approved host/path through `SafeHttpFetcher`, wraps the response in a WARC 1.1 response record, writes the record to the private content-addressed store, and acknowledges the SHA-256 digest of the complete WARC object. Fetch/storage failures are reported through the lease failure endpoint using bounded error codes. A lost completion response leaves the immutable object in place; a later retry deduplicates by digest.
 
 Required worker environment:
 
