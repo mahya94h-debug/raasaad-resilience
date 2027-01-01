@@ -160,7 +160,7 @@ final class App
         $insert = $this->db->prepare('INSERT INTO resilience_captures (id, source_id, path, idempotency_key, status, created_at) VALUES (:id,:source,:path,:key,:status,:created)');
         try {
             $insert->execute(['id'=>$id,'source'=>$sourceId,'path'=>$path,'key'=>$key,'status'=>'queued','created'=>$created]);
-        } catch (\\PDOException $e) {
+        } catch (\PDOException $e) {
             $existing->execute(['key' => $key]);
             $raced = $existing->fetch();
             if ($raced) {
