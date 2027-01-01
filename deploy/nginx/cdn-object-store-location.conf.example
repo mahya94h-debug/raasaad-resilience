@@ -1,0 +1,9 @@
+# Include inside the cdn.raasaad.ir server block.
+# This URI is reachable only through an X-Accel-Redirect from the PHP application.
+location ^~ /_cdn_objects/ {
+    internal;
+    alias /var/lib/raasaad-resilience/objects/;
+    disable_symlinks on;
+    max_ranges 1;
+    access_log off;
+}
