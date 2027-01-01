@@ -21,13 +21,15 @@ The first MVP captures only public pages from explicitly registered and approved
 | Credential theft/replay | Opaque scoped service credentials, rotation, short-lived worker leases, TLS, constant-time verification and audit. |
 | Resource exhaustion/archive bombs | Response size, decompression ratio, time, redirect, MIME and per-source concurrency limits; bounded queues and quotas. |
 | Poisoned or malicious content | Quarantine untrusted bytes; malware scanning and safe content serving; never execute captured content. |
-| Cross-tenant or private-data exposure | Separate data classes and authorization paths; private backup objects are never public-indexed or served by archive endpoints. |
+| Cross-tenant or private-data exposure | Tenant-scoped site claims, capture creation and capture reads; separate data classes and authorization paths; private backup objects are never public-indexed or served by archive endpoints. |
 | Silent corruption or deletion | SHA-256 manifest, versioned/object-lock storage where supported, independent backup and periodic restore drills. |
 
 ## API contract invariants
 
 - Capture creation references an existing source and a relative path only.
 - Requests are authenticated; capture creation is idempotent.
+- Tenant-owned sources require the matching tenant ID on capture creation and tenant-scoped status reads.
+- Domain ownership requires the exact unexpired DNS TXT challenge; verification alone does not approve archival.
 - Source records include an explicit rights basis and policy version.
 - Readiness fails closed when mandatory dependencies are unavailable.
 - Health endpoints disclose no secrets, hostnames, credentials or customer data.

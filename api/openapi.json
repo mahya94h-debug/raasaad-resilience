@@ -152,6 +152,205 @@
           "404": {
             "description": "Not found"
           }
+        },
+        "description": "Global-source capture status only. Tenant-owned captures must use the tenant-scoped route."
+      }
+    },
+    "/v1/tenants/{tenantId}/site-claims": {
+      "post": {
+        "operationId": "createTenantSiteClaim",
+        "tags": [
+          "Site ownership"
+        ],
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteClaimCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "DNS challenge created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteClaimChallenge"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "409": {
+            "description": "Domain already claimed or registered"
+          },
+          "422": {
+            "description": "Invalid domain"
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/site-claims/{claimId}": {
+      "get": {
+        "operationId": "getTenantSiteClaim",
+        "tags": [
+          "Site ownership"
+        ],
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "claimId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant-owned site claim",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteClaim"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/site-claims/{claimId}/verify": {
+      "post": {
+        "operationId": "verifyTenantSiteClaim",
+        "tags": [
+          "Site ownership"
+        ],
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "claimId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "DNS ownership verified; source remains pending operator review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteClaimVerified"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "410": {
+            "description": "Challenge expired"
+          },
+          "422": {
+            "description": "DNS TXT proof not found"
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/captures/{captureId}": {
+      "get": {
+        "operationId": "getTenantCapture",
+        "tags": [
+          "Captures"
+        ],
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "captureId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant-scoped capture status"
+          },
+          "404": {
+            "description": "Not found"
+          }
         }
       }
     }
@@ -248,6 +447,147 @@
             "minLength": 16,
             "maxLength": 128,
             "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "tenantId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "description": "Required when sourceId belongs to a tenant; must match the source owner."
+          }
+        }
+      },
+      "SiteClaimCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "host"
+        ],
+        "properties": {
+          "host": {
+            "type": "string",
+            "maxLength": 253,
+            "pattern": "^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}$"
+          }
+        }
+      },
+      "SiteClaimChallenge": {
+        "type": "object",
+        "required": [
+          "id",
+          "host",
+          "status",
+          "dnsRecordName",
+          "dnsRecordType",
+          "dnsRecordValue",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "host": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_verification"
+            ]
+          },
+          "dnsRecordName": {
+            "type": "string"
+          },
+          "dnsRecordType": {
+            "type": "string",
+            "enum": [
+              "TXT"
+            ]
+          },
+          "dnsRecordValue": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SiteClaim": {
+        "type": "object",
+        "required": [
+          "id",
+          "host",
+          "status",
+          "createdAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "host": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_verification",
+              "verified",
+              "expired",
+              "rejected"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SiteClaimVerified": {
+        "type": "object",
+        "required": [
+          "id",
+          "host",
+          "status",
+          "sourceId",
+          "sourceStatus"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "host": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified"
+            ]
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceStatus": {
+            "type": "string",
+            "enum": [
+              "pending_review"
+            ]
           }
         }
       }

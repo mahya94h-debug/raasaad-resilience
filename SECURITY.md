@@ -30,5 +30,7 @@ Public web captures, openly licensed library items, and private website backups 
 - All source and capture operations require a service bearer credential of at least 32 characters.
 - New sources are created as `pending_review`; no public approval endpoint exists.
 - Capture requests require an approved source ID and a relative path; arbitrary absolute URLs are rejected.
+- Tenant domain claims use a one-time DNS TXT challenge; only a hash of the token is stored, the challenge expires after 24 hours, and pending claims are capped per tenant.
+- Capture requests and status reads enforce tenant ownership for tenant-owned sources.
 - The prototype has no outbound HTTP fetcher and therefore cannot yet retrieve remote pages.
 - Do not treat these controls as a substitute for network isolation, per-tenant authorization or production security review.
