@@ -35,9 +35,9 @@ $badPayloadDigest = preg_replace(
 );
 foreach ([
     [$badPayloadDigest, 'payload digest mismatch must be rejected'],
-    [str_replace('WARC-Date: ', 'WARC-Date: 2027-02-30', $record), 'invalid date must be rejected'],
+    [preg_replace('/WARC-Date: [^\\r\\n]+/', 'WARC-Date: 2027-02-30T00:00:00Z', $record, 1), 'invalid date must be rejected'],
     [$record . 'trailing', 'trailing bytes must be rejected'],
-    [substr_replace($record, '1', strpos($record, 'Content-Length: ') + 16, 8), 'invalid block length must be rejected'],
+    [preg_replace('/Content-Length: \\d+/', 'Content-Length: 1', $record, 1), 'invalid block length must be rejected'],
 ] as [$invalid, $message]) {
     try {
         $verifier->verify((string)$invalid);
