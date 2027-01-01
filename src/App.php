@@ -84,12 +84,21 @@ final class App
                 $this->db->query('SELECT 1');
                 return $this->response(200, ['status' => 'ok']);
             }
-            if (strlen($rawBody) > 16384) {
+            $maxBodyBytes = $path === '/v1/cdn/npm/availability' ? 1048576 : 16384;
+            if (strlen($rawBody) > $maxBodyBytes) {
                 return $this->response(413, ['error' => 'payload_too_large']);
             }
             if ($method === 'GET' && in_array($path, ['/v1/cdn/search','/v1/cdn/status'], true)) {
                 $catalog = new CdnCatalogReadService($this->db);
                 return $path === '/v1/cdn/search' ? $catalog->search($query, $headers) : $catalog->status($headers);
+            }
+            if ($method === 'POST' && $path === '/v1/cdn/npm/availability') {
+                $objectRoot = getenv('RESILIENCE_OBJECT_STORE_ROOT') ?: '';
+                if ($objectRoot === '') {
+                    return $this->response(503, ['error'=>'cdn_storage_unavailable']);
+                }
+                $registry = new NpmRegistryReadService($this->db, new ContentAddressedFilesystemStore($objectRoot, true));
+                return $registry->availability($rawBody, $headers);
             }
             if (str_starts_with($path, '/npm/')) {
                 $objectRoot = getenv('RESILIENCE_OBJECT_STORE_ROOT') ?: '';
