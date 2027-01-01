@@ -93,6 +93,13 @@ function npmTarballValidatorTests(): void
     $limited=new NpmTarballValidator(1,1024,1024,200);
     try{$limited->validate($valid);throw new RuntimeException('npm tar entry count ceiling must be enforced');}
     catch(RuntimeException $e){if($e->getMessage()==='npm tar entry count ceiling must be enforced'){throw $e;}}
-    foreach(glob($root.'/*')?:[] as $file){@unlink($file);}
-    @rmdir($root);
+    $remove=static function(string $path) use (&$remove):void {
+        if(is_dir($path) && !is_link($path)) {
+            foreach(new DirectoryIterator($path) as $entry) if(!$entry->isDot()) $remove($entry->getPathname());
+            @rmdir($path);
+        } else {
+            @unlink($path);
+        }
+    };
+    $remove($root);
 }
