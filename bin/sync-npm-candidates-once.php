@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/bootstrap.php';
 
-use Raasaad\\Resilience\\App;
-use Raasaad\\Resilience\\NpmTarballCandidateService;
+use Raasaad\Resilience\App;
+use Raasaad\Resilience\NpmTarballCandidateService;
 
 try {
     $limit=10;
