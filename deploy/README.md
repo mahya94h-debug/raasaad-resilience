@@ -12,6 +12,7 @@ These files package the existing one-shot commands for a Linux host using system
 - Auditor: `raasaad-resilience-auditor`, can read objects through the shared group and has no network address families.
 - Indexer: `raasaad-resilience-indexer`, can read objects and write only the private CDXJ index directory; it has no network address families.
 - Restorer: `raasaad-resilience-restorer`, can read objects and write only to a private restore staging directory; it has no network address families.
+- PDF extractor: `raasaad-resilience-pdf`, can read objects and write only to its private temporary workspace; it has no network access and is constrained by systemd cgroups and process resource limits.
 
 The object-store auditor group is the only shared data permission: the worker owns the root and shard directories (0750/02750), objects are 0640, and the auditor receives read/traverse only. The audit service also mounts the object store read-only and has no network address families. Do not add the operator to the auditor group.
 
@@ -40,15 +41,17 @@ install -o root -g raasaad-resilience-worker -m 0640 deploy/env/worker.env.examp
 install -o root -g raasaad-resilience-operator -m 0640 deploy/env/operator.env.example /etc/raasaad-resilience/operator.env
 install -o root -g raasaad-resilience-auditor -m 0640 deploy/env/audit.env.example /etc/raasaad-resilience/audit.env
 install -o root -g raasaad-resilience-indexer -m 0640 deploy/env/indexer.env.example /etc/raasaad-resilience/indexer.env
+install -o root -g raasaad-resilience-pdf -m 0640 deploy/env/pdf-extractor.env.example /etc/raasaad-resilience/pdf-extractor.env
 install -o root -g raasaad-resilience-restorer -m 0640 deploy/env/restore.env.example /etc/raasaad-resilience/restore.env
 
-# Edit all five files locally. Replace every REPLACE_* value and the example hostname.
+# Edit all six files locally. Replace every REPLACE_* value and the example hostname.
 # Do not put real secrets in Git, shell history, tickets or CI logs.
 editor /etc/raasaad-resilience/worker.env
 editor /etc/raasaad-resilience/operator.env
 editor /etc/raasaad-resilience/audit.env
 editor /etc/raasaad-resilience/indexer.env
 editor /etc/raasaad-resilience/restore.env
+editor /etc/raasaad-resilience/pdf-extractor.env
 
 install -o root -g root -m 0644 deploy/systemd/*.service /etc/systemd/system/
 install -o root -g root -m 0644 deploy/systemd/*.timer /etc/systemd/system/
@@ -88,5 +91,6 @@ systemctl list-timers 'raasaad-resilience-*'
 - Review `journalctl -u raasaad-resilience-worker.service`, `journalctl -u raasaad-resilience-robots.service`, `journalctl -u raasaad-resilience-audit.service` and `journalctl -u raasaad-resilience-indexer.service` and `journalctl -u "raasaad-resilience-restore@${OBJECT_SHA256}.service"`. Do not log environment files or tokens.
 - Disable timers before maintenance: `systemctl disable --now raasaad-resilience-worker.timer raasaad-resilience-robots.timer raasaad-resilience-audit.timer raasaad-resilience-indexer.timer`.
 - Never respond to an audit anomaly by deleting or rewriting objects automatically. Preserve the report and use a separately reviewed recovery procedure.
+- The PDF extractor is invoked per approved file, not by an enabled timer. Install `poppler-utils` and `util-linux` on the isolated host, apply reviewed migrations, then run `systemctl start 'raasaad-resilience-pdf-extractor@FILE_UUID.service'`. Review `journalctl -u 'raasaad-resilience-pdf-extractor@FILE_UUID.service'`; do not pass unreviewed IDs or upload arbitrary PDFs directly to this service.
 
 The worker and operator units have network access by design. The auditor, indexer and restorer have only AF_UNIX and are not able to open network sockets. The restorer can write only to the private restore staging directory. No public object-serving endpoint is provided by this package.
