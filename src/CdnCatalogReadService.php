@@ -9,6 +9,7 @@ use PDO;
 final class CdnCatalogReadService
 {
     private CdnProviderRegistry $providers;
+    private const PUBLIC_DELIVERY_PROVIDERS=['cdnjs','npm','jsdelivr'];
 
     public function __construct(private PDO $db,?CdnProviderRegistry $providers=null)
     {
@@ -21,7 +22,7 @@ final class CdnCatalogReadService
         $term=is_string($query['q']??null)?trim($query['q']):'';
         $provider=is_string($query['provider']??null)?strtolower(trim($query['provider'])):'';
         $limit=filter_var($query['limit']??'50',FILTER_VALIDATE_INT);
-        if (strlen($term)<2 || strlen($term)>120 || preg_match('/[\x00-\x1F\x7F]/',$term) ||
+        if (strlen($term)<2 || strlen($term)>120 || preg_match('/[\\x00-\\x1F\\x7F]/',$term) ||
             $limit===false || $limit<1 || $limit>100) {
             return $this->response(422,['error'=>'invalid_catalog_query']);
         }
@@ -29,29 +30,35 @@ final class CdnCatalogReadService
             try { $this->providers->get($provider); } catch (\InvalidArgumentException) {
                 return $this->response(422,['error'=>'unknown_provider']);
             }
+            if (!in_array($provider,self::PUBLIC_DELIVERY_PROVIDERS,true)) {
+                return $this->response(422,['error'=>'provider_delivery_not_implemented']);
+            }
         }
-        $where="state='available_verified' AND redistribution_status='approved' AND instr(lower(package_name),lower(:term))>0";
+        $where="a.provider_id IN ('cdnjs','npm','jsdelivr')
+            AND a.state='available_verified' AND a.redistribution_status='approved'
+            AND instr(lower(a.package_name),lower(:term))>0";
         $params=['term'=>$term];
-        if ($provider!=='') { $where.=' AND provider_id=:provider'; $params['provider']=$provider; }
-        $count=$this->db->prepare('SELECT COUNT(*) FROM resilience_cdn_artifacts WHERE '.$where);
+        if ($provider!=='') { $where.=' AND a.provider_id=:provider'; $params['provider']=$provider; }
+        $from=' FROM resilience_cdn_artifacts a
+                JOIN resilience_cdn_providers p ON p.provider_id=a.provider_id AND p.enabled=1
+                WHERE '.$where;
+        $count=$this->db->prepare('SELECT COUNT(*)'.$from);
         $count->execute($params);
         $total=(int)$count->fetchColumn();
         $stmt=$this->db->prepare(
-            'SELECT id,provider_id,package_name,version,path,media_type,byte_size,
-                    sri_sha256,sri_sha384,sri_sha512,license_id,attribution_text
-             FROM resilience_cdn_artifacts WHERE '.$where.'
-             ORDER BY package_name ASC,version DESC,path ASC LIMIT :limit'
+            'SELECT a.id,a.provider_id,a.namespace,a.package_name,a.version,a.path,a.media_type,a.byte_size,
+                    a.sri_sha256,a.sri_sha384,a.sri_sha512,a.license_id,a.attribution_text'.$from.'
+             ORDER BY a.package_name ASC,a.version DESC,a.path ASC LIMIT :limit'
         );
         foreach ($params as $key=>$value) { $stmt->bindValue(':'.$key,$value,PDO::PARAM_STR); }
         $stmt->bindValue(':limit',$limit,PDO::PARAM_INT);
         $stmt->execute();
         $data=[];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $segments=array_map('rawurlencode',explode('/',(string)$row['path']));
-            $base='https://cdn.raasaad.ir/'.rawurlencode((string)$row['provider_id']).'/'.rawurlencode((string)$row['package_name']).'/'.rawurlencode((string)$row['version']).'/'.implode('/',$segments);
             $data[]=[
-                'provider'=>$row['provider_id'],'name'=>$row['package_name'],'version'=>$row['version'],
-                'path'=>$row['path'],'url'=>$base,'mediaType'=>$row['media_type'],'bytes'=>(int)$row['byte_size'],
+                'provider'=>$row['provider_id'],'name'=>$row['namespace']!==''?$row['namespace'].'/'.$row['package_name']:$row['package_name'],
+                'version'=>$row['version'],'path'=>$row['path'],
+                'url'=>$this->deliveryUrl($row),'mediaType'=>$row['media_type'],'bytes'=>(int)$row['byte_size'],
                 'sri'=>['sha256'=>$row['sri_sha256'],'sha384'=>$row['sri_sha384'],'sha512'=>$row['sri_sha512']],
                 'license'=>$row['license_id'],'attribution'=>$row['attribution_text'],
             ];
@@ -85,6 +92,26 @@ final class CdnCatalogReadService
             'coverage'=>null,
             'coverageNote'=>'Coverage percentages are withheld until an observed-dependency denominator is measured.',
         ]);
+    }
+
+    private function deliveryUrl(array $row): string
+    {
+        $provider=(string)$row['provider_id'];
+        $package=(string)$row['package_name'];
+        $namespace=(string)$row['namespace'];
+        $version=(string)$row['version'];
+        $path=implode('/',array_map('rawurlencode',explode('/',(string)$row['path'])));
+        if ($provider==='cdnjs') {
+            return 'https://cdn.raasaad.ir/cdnjs/'.rawurlencode($package).'/'.rawurlencode($version).'/'.$path;
+        }
+        $coordinate=$namespace!==''?$namespace.'/'.$package:$package;
+        if ($provider==='jsdelivr') {
+            return 'https://cdn.raasaad.ir/jsdelivr/npm/'.rawurlencode($coordinate).'@'.rawurlencode($version).'/'.$path;
+        }
+        if ($provider==='npm' && (string)$row['path']==='package.tgz') {
+            return 'https://cdn.raasaad.ir/npm/'.rawurlencode($coordinate).'/-/'.rawurlencode($version).'.tgz';
+        }
+        return '';
     }
 
     private function cdnHost(array $headers): bool
