@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+use Raasaad\Resilience\CdnjsCatalogConnector;
+use Raasaad\Resilience\CdnjsCatalogSyncService;
+use Raasaad\Resilience\SafeHttpFetcher;
+
+function cdnjsCatalogSyncTests(PDO $pdo): void
+{
+    $pdo->exec("UPDATE resilience_cdn_providers SET enabled = 0 WHERE provider_id = 'cdnjs'");
+    $responses = static function (string $path): array {
+        if (str_starts_with($path, '/libraries/jquery?')) {
+            return ['name'=>'jquery','version'=>'3.7.1','versions'=>['3.7.1','3.7.0'],'license'=>'MIT'];
+        }
+        if (str_starts_with($path, '/libraries/jquery/3.7.1?')) {
+            return ['name'=>'jquery','version'=>'3.7.1','files'=>['jquery.min.js','dist/jquery.js'],'sri'=>['jquery.min.js'=>'sha512-'.str_repeat('A',32)],'license'=>'MIT'];
+        }
+        if (str_starts_with($path, '/libraries/jquery/3.7.0?')) {
+            return ['name'=>'jquery','version'=>'3.7.0','files'=>['jquery.min.js'],'sri'=>[],'license'=>'MIT'];
+        }
+        return [];
+    };
+    $fetcher = new SafeHttpFetcher(
+        static fn (string $host): array => ['1.1.1.1'],
+        static function (string $host, string $path, string $ip, int $maxBytes) use ($responses): array {
+            return ['status'=>200,'headers'=>[],'body'=>json_encode($responses($path),JSON_THROW_ON_ERROR)];
+        }
+    );
+    $service = new CdnjsCatalogSyncService($pdo,new CdnjsCatalogConnector($fetcher));
+    $disabledRejected = false;
+    try {
+        $service->syncLibrary('jquery',2);
+    } catch (RuntimeException) {
+        $disabledRejected = true;
+    }
+    check($disabledRejected, 'provider synchronization must remain disabled until explicit policy approval');
+
+    $pdo->exec("UPDATE resilience_cdn_providers SET enabled = 1, policy_revision = 'test-approved' WHERE provider_id = 'cdnjs'");
+    $result = $service->syncLibrary('jquery',2);
+    check($result['versions_processed'] === 2, 'sync should process only the bounded exact versions');
+    check($result['artifacts_created'] === 3 && $result['artifacts_seen'] === 3, 'sync should persist all exact-version file entries');
+    $count = (int) $pdo->query("SELECT COUNT(*) FROM resilience_cdn_artifacts WHERE provider_id = 'cdnjs'")->fetchColumn();
+    check($count === 3, 'catalog sync should persist one row per immutable version and file');
+    $pending = (int) $pdo->query("SELECT COUNT(*) FROM resilience_cdn_artifacts WHERE redistribution_status = 'pending' AND state = 'discovered'")->fetchColumn();
+    check($pending === 3, 'discovery must never auto-approve redistribution or mark artifacts available');
+    $sri = $pdo->query("SELECT sri_sha512 FROM resilience_cdn_artifacts WHERE package_name = 'jquery' AND version = '3.7.1' AND path = 'jquery.min.js'")->fetchColumn();
+    check(is_string($sri) && str_starts_with($sri,'sha512-'), 'upstream SRI metadata must be stored for the exact file');
+    $source = $pdo->query("SELECT source_uri FROM resilience_cdn_artifacts WHERE package_name = 'jquery' AND version = '3.7.1' AND path = 'dist/jquery.js'")->fetchColumn();
+    check($source === 'https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/dist/jquery.js', 'source URI must be generated from trusted provider coordinates');
+
+    $replayed = $service->syncLibrary('jquery',2);
+    check($replayed['artifacts_created'] === 0 && $replayed['artifacts_seen'] === 3, 'repeated catalog sync must be idempotent');
+    $countAfterReplay = (int) $pdo->query("SELECT COUNT(*) FROM resilience_cdn_artifacts WHERE provider_id = 'cdnjs'")->fetchColumn();
+    check($countAfterReplay === 3, 'idempotent sync must not duplicate artifact rows');
+
+    $boundRejected = false;
+    try {
+        $service->syncLibrary('jquery',11);
+    } catch (RuntimeException) {
+        $boundRejected = true;
+    }
+    check($boundRejected, 'sync version batch must have a hard upper bound');
+}
