@@ -18,14 +18,14 @@ function googleFontsCssDeliveryTests(PDO $pdo): void
     ];
     $faces=[];
     $now=gmdate('c');
-    foreach($fonts as $font) {
+    foreach($fonts as $index=>$font) {
         $bytes='wOF2'.str_repeat($font['weight'],32);
         $stream=fopen('php://temp','w+b');
         fwrite($stream,$bytes);
         rewind($stream);
         $object=$store->putStream($stream,1048576);
         fclose($stream);
-        $font['object']=$object;
+        $fonts[$index]['object']=$object;
         $pdo->prepare(
             "INSERT INTO resilience_cdn_artifacts
              (id,provider_id,namespace,package_name,version,path,immutable_ref,source_uri,license_id,
