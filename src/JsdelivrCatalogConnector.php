@@ -175,9 +175,9 @@ final class JsdelivrCatalogConnector
     {
         if (str_starts_with($package,'@')) {
             [$scope,$name] = explode('/',$package,2);
-            return '/v1/packages/npm/' . rawurlencode($scope) . '/' . rawurlencode($name . '@' . $version);
+            return '/v1/packages/npm/' . rawurlencode($scope) . '/' . rawurlencode($name) . '@' . rawurlencode($version);
         }
-        return '/v1/packages/npm/' . rawurlencode($package . '@' . $version);
+        return '/v1/packages/npm/' . rawurlencode($package) . '@' . rawurlencode($version);
     }
 
     private function assertPackage(string $package): void
