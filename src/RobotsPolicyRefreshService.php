@@ -50,10 +50,11 @@ final class RobotsPolicyRefreshService
             try {
                 $response = ($this->fetch)((string)$source['host'], '/robots.txt', self::MAX_DOCUMENT_BYTES);
                 if (!is_array($response)) {
-                    throw new \\RuntimeException('Invalid robots HTTP response.');
+                    throw new \RuntimeException('Invalid robots HTTP response.');
                 }
                 $status = (int)($response['status'] ?? 0);
-                $contentType = strtolower(trim((string)($response['headers']['content-type'] ?? '')));
+                $headers = is_array($response['headers'] ?? null) ? $response['headers'] : [];
+                $contentType = strtolower(trim((string)($headers['content-type'] ?? '')));
                 if ($status === 200 && str_starts_with($contentType, 'text/plain')) {
                     $fetchStatus = 'available';
                     $robotsTxt = is_string($response['body'] ?? null) ? $response['body'] : '';
