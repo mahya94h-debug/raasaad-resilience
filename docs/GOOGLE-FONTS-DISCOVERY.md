@@ -21,13 +21,13 @@ The Google Fonts Developer API can enumerate and sort the full family catalog, b
 
 CSS2 responses do not prove redistribution rights. Google Fonts families can carry different licenses; each family and its included notices must be reviewed against the canonical Google Fonts metadata/repository evidence before binary ingestion. A public stylesheet URL is not permission to mirror its files.
 
-The connector is now connected to a durable family snapshot and rights-pending asset-candidate service. An operator can explicitly discover a family after enabling the Google Fonts provider:
+The connector is connected to durable family snapshots and version-pinned WOFF2 candidates. An operator can explicitly discover a family after applying migration 021 and enabling the Google Fonts provider:
 
 ```sh
 php bin/discover-google-fonts-once.php --family='Roboto' --weights=400,700 --italic=0 --display=swap
 ```
 
-Apply migration 021 first. The command records CSS metadata and creates version-pinned WOFF2 candidates with redistribution status pending. No WOFF2 bytes are downloaded, no license is auto-approved, no file is placed in the public CDN catalog and no origin fallback is created. The provider remains disabled by default. Future font ingestion must use the exact gstatic URL, verify the downloaded bytes and MIME/magic, scan in quarantine, preserve attribution/license notices, and serve only after operator approval and private content-addressed storage.
+Each discovered file remains pending rights review. After an operator approves its canonical family license and attribution, the shared CDN ingestion worker downloads the exact fonts.gstatic.com file, checks MIME and content, scans it fail-closed, stores it privately by digest and marks it verified. The code includes a local binary route such as `https://cdn.raasaad.ir/fonts/google/Roboto/v30/Roboto-Regular.woff2`; DNS/TLS/Nginx and production storage are still release gates. There is no Google Fonts CSS rewrite endpoint yet, so a site must author its local @font-face stylesheet using the verified binary URL. The provider remains disabled by default and no origin fallback is created. Future font ingestion must use the exact gstatic URL, verify the downloaded bytes and MIME/magic, scan in quarantine, preserve attribution/license notices, and serve only after operator approval and private content-addressed storage.
 
 ## References
 
