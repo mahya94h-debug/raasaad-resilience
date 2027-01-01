@@ -85,6 +85,7 @@ final class CdnDependencyGraphService
         }
         unset($dependency);
         return [
+            'dependencies'=>$dependencies,
             'entrypointCount'=>count($entrypoints),
             'entrypoints'=>$entrypoints,
             'indexedFiles'=>count($index),
