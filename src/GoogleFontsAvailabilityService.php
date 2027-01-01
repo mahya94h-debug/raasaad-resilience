@@ -63,7 +63,7 @@ final class GoogleFontsAvailabilityService
                     continue;
                 }
                 $artifactQuery=$this->db->prepare(
-                    "SELECT sha256,object_key,byte_size,media_type
+                    "SELECT source_uri,sha256,object_key,byte_size,media_type
                      FROM resilience_cdn_artifacts
                      WHERE provider_id='google-fonts' AND package_name=:family AND version=:version AND path=:path
                        AND state='available_verified' AND redistribution_status='approved'
@@ -71,7 +71,8 @@ final class GoogleFontsAvailabilityService
                 );
                 $artifactQuery->execute(['family'=>$family,'version'=>$match[1],'path'=>$match[2]]);
                 $artifact=$artifactQuery->fetch();
-                $isAvailable=$artifact && $artifact['media_type']==='font/woff2' &&
+                $isAvailable=$artifact && hash_equals((string)$face['source_uri'],(string)$artifact['source_uri']) &&
+                    $artifact['media_type']==='font/woff2' && (int)$artifact['byte_size']>=4 &&
                     preg_match('/^[a-f0-9]{64}$/D',(string)$artifact['sha256']) &&
                     hash_equals((string)$artifact['sha256'],(string)$artifact['object_key']) &&
                     $this->store->isPresent((string)$artifact['sha256'],(int)$artifact['byte_size']);
