@@ -166,14 +166,14 @@ sourceRateSlotTests($pdo, $app, $auth);
 
 require __DIR__ . '/robots_refresh_test.php';
 
-require __DIR__ . '/cdnjs_catalog_connector_test.php';
-require __DIR__ . '/cdnjs_catalog_sync_test.php';
-cdnjsCatalogSyncTests($pdo);
-
-cdnjsCatalogConnectorTests();
-
 require __DIR__ . '/cdn_provider_registry_test.php';
 cdnProviderRegistryTests($pdo);
+
+require __DIR__ . '/cdnjs_catalog_connector_test.php';
+cdnjsCatalogConnectorTests();
+
+require __DIR__ . '/cdnjs_catalog_sync_test.php';
+cdnjsCatalogSyncTests($pdo);
 
 require __DIR__ . '/library_catalog_test.php';
 libraryCatalogTests($pdo, $app, $auth);
