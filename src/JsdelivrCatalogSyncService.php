@@ -232,7 +232,7 @@ final class JsdelivrCatalogSyncService
     private function sourceUri(string $package,string $version,string $file): string
     {
         [$namespace,$name]=$this->coordinate($package);
-        $packagePath=$namespace!==''?rawurlencode($namespace).'/'.rawurlencode($name.'@'.$version):rawurlencode($name.'@'.$version);
+        $packagePath=$namespace!==''?rawurlencode($namespace).'/'.rawurlencode($name).'@'.rawurlencode($version):rawurlencode($name.'@'.$version);
         $filePath=implode('/',array_map('rawurlencode',explode('/',$file)));
         return 'https://cdn.jsdelivr.net/npm/'.$packagePath.'/'.$filePath;
     }
