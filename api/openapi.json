@@ -1246,6 +1246,135 @@
           }
         }
       }
+    },
+    "/v1/operator/npm/package-files/review-queue": {
+      "get": {
+        "operationId": "listNpmPackageFileRightsCandidates",
+        "tags": [
+          "npm operator"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Static npm package files pending independent rights review; only locally verified, rights-approved parent tarballs are included."
+          },
+          "401": {
+            "description": "Operator authorization required."
+          }
+        }
+      }
+    },
+    "/v1/operator/npm/package-files/{fileId}/decision": {
+      "post": {
+        "operationId": "decideNpmPackageFileRights",
+        "tags": [
+          "npm operator"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action",
+                  "reason"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "deny",
+                      "revoke"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 1000
+                  },
+                  "licenseId": {
+                    "type": "string",
+                    "enum": [
+                      "0BSD",
+                      "Apache-2.0",
+                      "BSD-2-Clause",
+                      "BSD-3-Clause",
+                      "CC0-1.0",
+                      "CC-BY-4.0",
+                      "CC-BY-SA-4.0",
+                      "ISC",
+                      "MIT",
+                      "MPL-2.0",
+                      "OFL-1.1",
+                      "Unlicense"
+                    ]
+                  },
+                  "licenseEvidenceUri": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 2048
+                  },
+                  "attributionText": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "File-level rights decision persisted and audited."
+          },
+          "401": {
+            "description": "Operator authorization required."
+          },
+          "409": {
+            "description": "File or parent is not in an eligible decision state."
+          },
+          "422": {
+            "description": "Invalid decision or missing file-level license evidence."
+          }
+        }
+      }
     }
   },
   "components": {
