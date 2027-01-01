@@ -11,25 +11,46 @@ use RuntimeException;
 final class WarcResponseVerifier
 {
     private const MAX_HEADER_BYTES = 32768;
+    private const MAX_RECORD_BYTES = 10485760 + 32768;
 
     /** @return array{recordId:string,date:string,targetUri:string,status:int,mime:?string,payloadBytes:int,blockDigest:string,payloadDigest:string} */
     public function verify(string $record): array
     {
-        if (strlen($record) > 10485760 + 32768) {
+        if (strlen($record) > self::MAX_RECORD_BYTES) {
             throw new RuntimeException('WARC record exceeds the supported size.');
         }
         $separator = strpos($record, "\r\n\r\n");
         if ($separator === false || $separator > self::MAX_HEADER_BYTES) {
             throw new RuntimeException('Invalid or oversized WARC header block.');
         }
-        $header = substr($record, 0, $separator);
-        $lines = explode("\r\n", $header);
+        $lines = explode("\r\n", substr($record, 0, $separator));
         if (array_shift($lines) !== 'WARC/1.1') {
             throw new RuntimeException('Unsupported WARC version.');
         }
         $fields = [];
         foreach ($lines as $line) {
-            $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $fields['warc-date'], new DateTimeZone('UTC'));
+            if (!preg_match('/^([A-Za-z][A-Za-z0-9-]*): ([\x20-\x7E]*)$/D', $line, $match)) {
+                throw new RuntimeException('Malformed WARC header field.');
+            }
+            $name = strtolower($match[1]);
+            if (array_key_exists($name, $fields)) {
+                throw new RuntimeException('Duplicate WARC header field.');
+            }
+            $fields[$name] = $match[2];
+        }
+
+        foreach (['warc-type','warc-record-id','warc-date','warc-target-uri','warc-block-digest','warc-payload-digest','content-type','content-length'] as $required) {
+            if (!isset($fields[$required])) {
+                throw new RuntimeException('Required WARC header field is missing.');
+            }
+        }
+        if ($fields['warc-type'] !== 'response' || $fields['content-type'] !== 'application/http; msgtype=response') {
+            throw new RuntimeException('WARC record is not an HTTP response.');
+        }
+        if (!preg_match('/^<urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}>$/iD', $fields['warc-record-id'])) {
+            throw new RuntimeException('Invalid WARC record identifier.');
+        }
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $fields['warc-date'], new DateTimeZone('UTC'));
         $dateErrors = DateTimeImmutable::getLastErrors();
         if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/D', $fields['warc-date']) ||
             $date === false || $date->format('Y-m-d\TH:i:s\Z') !== $fields['warc-date'] ||
@@ -66,8 +87,7 @@ final class WarcResponseVerifier
         if ($httpSeparator === false || $httpSeparator > self::MAX_HEADER_BYTES) {
             throw new RuntimeException('Malformed embedded HTTP response.');
         }
-        $httpHeader = substr($block, 0, $httpSeparator);
-        $httpLines = explode("\r\n", $httpHeader);
+        $httpLines = explode("\r\n", substr($block, 0, $httpSeparator));
         $statusLine = array_shift($httpLines);
         if (!is_string($statusLine) || !preg_match('/^HTTP\/1\.[01] ([1-5][0-9]{2})(?: [\x20-\x7E]*)?$/D', $statusLine, $statusMatch)) {
             throw new RuntimeException('Invalid embedded HTTP status line.');
@@ -77,8 +97,7 @@ final class WarcResponseVerifier
             if (!preg_match('/^([!#$%&\'*+.^_|~0-9A-Za-z-]+):[ \t]*([\x20-\x7E\x80-\xFF\t]*)$/D', $line, $match)) {
                 throw new RuntimeException('Malformed embedded HTTP header.');
             }
-            $name = strtolower($match[1]);
-            $httpFields[$name][] = trim($match[2]);
+            $httpFields[strtolower($match[1])][] = trim($match[2]);
         }
         if (isset($httpFields['transfer-encoding']) ||
             !isset($httpFields['content-length']) || count($httpFields['content-length']) !== 1 ||
@@ -92,14 +111,13 @@ final class WarcResponseVerifier
         if (!hash_equals($payloadMatch[1], self::base32(hash('sha256', $payload, true)))) {
             throw new RuntimeException('WARC payload digest mismatch.');
         }
-        $mime = isset($httpFields['content-type'][0]) ? $httpFields['content-type'][0] : null;
 
         return [
             'recordId'=>substr($fields['warc-record-id'], 1, -1),
             'date'=>$fields['warc-date'],
             'targetUri'=>$target,
             'status'=>(int)$statusMatch[1],
-            'mime'=>$mime,
+            'mime'=>$httpFields['content-type'][0] ?? null,
             'payloadBytes'=>strlen($payload),
             'blockDigest'=>$fields['warc-block-digest'],
             'payloadDigest'=>$fields['warc-payload-digest'],
