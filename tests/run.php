@@ -15,6 +15,7 @@ function check(bool $condition, string $message): void
 
 putenv('RESILIENCE_SERVICE_TOKEN=0123456789abcdef0123456789abcdef');
 $pdo = new PDO('sqlite::memory:');
+check(class_exists(App::class), 'PSR-4 bootstrap must load the control-plane class');
 $app = new App($pdo);
 $app->migrate();
 $auth = ['Authorization' => 'Bearer 0123456789abcdef0123456789abcdef'];
