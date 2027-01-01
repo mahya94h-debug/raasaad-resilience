@@ -22,6 +22,7 @@ RestrictSUIDSGID=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 RestrictAddressFamilies=AF_UNIX
+ReadWritePaths=/var/lib/raasaad-resilience-control
 CapabilityBoundingSet=
 AmbientCapabilities=
 MemoryMax=128M
