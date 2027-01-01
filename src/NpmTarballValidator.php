@@ -28,16 +28,19 @@ final class NpmTarballValidator
             throw new RuntimeException('npm tarball file is missing or unsafe.');
         }
         $compressed=(int)filesize($path);
+        if($compressed>104857600){throw new RuntimeException('npm tarball compressed size exceeds the 100 MiB validation ceiling.');}
         if($compressed<18){throw new RuntimeException('npm tarball is too small to be gzip data.');}
         $raw=@file_get_contents($path,false,null,0,2);
         if($raw!=="\x1f\x8b"){throw new RuntimeException('npm tarball must be gzip-compressed tar data.');}
         $stream=@gzopen($path,'rb');
         if($stream===false){throw new RuntimeException('npm tarball gzip stream cannot be opened.');}
-        $entries=0;$expanded=0;$names=[];$pendingPath=null;$pendingSize=null;$ended=false;
+        $entries=0;$headersSeen=0;$expanded=0;$names=[];$pendingPath=null;$pendingSize=null;$ended=false;
         try{
             while(true){
                 $header=$this->readExact($stream,512,true);
                 if($header===null){break;}
+                $headersSeen++;
+                if($headersSeen>$this->maxEntries*2){throw new RuntimeException('npm tar header count exceeds its safety limit.');}
                 if($header===str_repeat("\0",512)){
                     $second=$this->readExact($stream,512);
                     if($second!==str_repeat("\0",512)){throw new RuntimeException('npm tarball is missing its second end marker.');}
