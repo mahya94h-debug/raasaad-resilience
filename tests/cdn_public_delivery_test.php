@@ -54,7 +54,7 @@ function cdnPublicDeliveryTests(PDO $pdo): void
     $wrongHost=$app->handle('GET','/cdnjs/cdn-delivery-test/1.0.0/jquery.min.js',['Host'=>'raasaad.ir'],'');
     check($wrongHost['status']===421, 'artifact delivery must be restricted to the CDN hostname');
 
-    $fontBytes="wOF2".str_repeat("\\0",64);
+    $fontBytes='wOF2'.str_repeat('A',64);
     $fontStream=fopen('php://temp','w+b');
     fwrite($fontStream,$fontBytes);
     rewind($fontStream);
