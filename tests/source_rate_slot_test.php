@@ -16,7 +16,7 @@ function sourceRateSlotTests(PDO $pdo, App $app, array $serviceAuth): void
     ],JSON_THROW_ON_ERROR));
     check($source['status'] === 201, 'rate slot source should be registered');
     $sourceId = $source['body']['id'];
-    $pdo->prepare("UPDATE resilience_sources SET status = 'active' WHERE id = ?")->execute([$sourceId]);
+    $pdo->prepare("UPDATE resilience_sources SET status = 'active', robots_crawl_delay_seconds = 3 WHERE id = ?")->execute([$sourceId]);
 
     $first = $app->handle('POST','/v1/captures',$serviceAuth,json_encode([
         'sourceId'=>$sourceId,'path'=>'/one','idempotencyKey'=>'rate-slot-test-key-0001',
@@ -33,7 +33,12 @@ function sourceRateSlotTests(PDO $pdo, App $app, array $serviceAuth): void
 
     $slot = $pdo->prepare('SELECT next_request_at FROM resilience_sources WHERE id = ?');
     $slot->execute([$sourceId]);
-    check(is_string($slot->fetchColumn()), 'claim must persist a shared source rate slot');
+    $nextRequestAt = $slot->fetchColumn();
+    check(is_string($nextRequestAt), 'claim must persist a shared source rate slot');
+    check(strtotime($nextRequestAt) >= time() + 2, 'robots crawl delay must be the effective minimum interval when stricter than source rate');
+    $delay = $pdo->prepare('SELECT robots_crawl_delay_seconds FROM resilience_sources WHERE id = ?');
+    $delay->execute([$sourceId]);
+    check((float) $delay->fetchColumn() === 3.0, 'robots crawl delay must be retained as source policy');
 
     $pdo->prepare("UPDATE resilience_sources SET next_request_at = '2000-01-01T00:00:00Z' WHERE id = ?")->execute([$sourceId]);
     $next = $app->handle('POST','/v1/worker/captures/claim',$workerAuth,'{}');
