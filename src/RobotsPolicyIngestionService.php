@@ -62,12 +62,13 @@ final class RobotsPolicyIngestionService
         $update = $this->db->prepare(
             'UPDATE resilience_sources
              SET robots_policy_status = :status, robots_policy_sha256 = :digest,
-                 robots_checked_at = :checked, robots_crawl_delay_seconds = :delay
+                 robots_checked_at = :checked, robots_crawl_delay_seconds = :delay,
+                 robots_policy_content = :content
              WHERE id = :id'
         );
         $update->execute([
             'status'=>$fetchStatus, 'digest'=>$digest, 'checked'=>$checkedAt,
-            'delay'=>$delay, 'id'=>$sourceId,
+            'delay'=>$delay, 'content'=>$fetchStatus === 'available' ? $data->robotsTxt : null, 'id'=>$sourceId,
         ]);
         return $this->response(200, [
             'sourceId'=>$sourceId, 'robotsPolicyStatus'=>$fetchStatus,
