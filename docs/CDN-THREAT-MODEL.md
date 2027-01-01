@@ -1,0 +1,34 @@
+# Threat model — CDN and package mirror
+
+## Scope
+
+This threat model covers catalog discovery, upstream ingestion, artifact validation, metadata, object storage, public distribution and developer-facing catalog APIs. The mirror is read-only for public consumers and never operates as an arbitrary URL proxy.
+
+## Assets
+
+- Integrity and availability of JavaScript, CSS, fonts, source maps and package artifacts.
+- Package coordinates, version manifests, SRI hashes and provenance.
+- License/attribution evidence and takedown state.
+- Provider credentials (where required), signing keys, operator credentials and audit logs.
+- Object-store capacity, bandwidth and availability during international outages.
+
+## Threats and controls
+
+| Threat | Required controls |
+|---|---|
+| SSRF or DNS rebinding in ingestion | Provider host allowlists, DNS answer classification, pinned connections, redirect revalidation, no ambient proxy, restricted egress |
+| Open-proxy abuse | Public API accepts catalog coordinates only; never accepts arbitrary absolute URLs |
+| Malicious or compromised upstream package | Quarantine, hash verification, malware scanning where meaningful, package metadata validation, no lifecycle scripts/build execution, provenance and revocation |
+| Dependency confusion / namespace collision | Canonical provider namespace, exact coordinate grammar, source identity stored with package name, no implicit cross-registry fallback |
+| Archive traversal / decompression bomb | Bounded streaming validation, path normalization, entry count/size/ratio limits, no unsafe extraction |
+| License infringement | Fail-closed rights gate, per-artifact license evidence, notices, review and takedown process |
+| Mutable tag or supply-chain substitution | Immutable version/ref manifests, upstream digest comparison when available, SHA-256 and SRI computed over stored bytes |
+| Cache poisoning | Immutable artifact keys, metadata/object digest binding, no untrusted cache-key normalization, strict content-type and response headers |
+| Cross-origin script abuse | Explicit CORS policy, correct MIME, nosniff, CSP guidance, rate limits and abuse reporting |
+| Storage exhaustion / bandwidth abuse | Provider/package/global quotas, admission control, concurrency caps, retention policy and monitoring |
+| Outage dependency on upstream | Fully local read path, local metadata/index and no origin fallback on cache miss |
+| Rights revocation or malware discovery | Immediate quarantine/denylist, purge propagation, audit trail and re-verification before reinstatement |
+
+## Release gates
+
+No public artifact serving until route authorization, immutable object/manifest binding, content headers, CORS, rate limits, rights/takedown handling, storage quotas, integrity tests and outage-mode tests are implemented. Production launch additionally requires capacity/load tests, replication, backup/restore drills, monitoring and security review.

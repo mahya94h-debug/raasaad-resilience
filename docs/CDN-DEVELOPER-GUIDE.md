@@ -1,0 +1,51 @@
+# RaaSaaD CDN — developer guide (planned contract)
+
+Status: proposed documentation and URL shapes. Do not use these hostnames in production until DNS, TLS, artifact availability and service status are published by RaaSaaD.
+
+## Why use the RaaSaaD mirror?
+
+The mirror is intended to keep approved, version-pinned front-end dependencies available from domestic infrastructure during international connectivity disruptions. Only artifacts marked **Available and Verified** in the RaaSaaD catalog should be treated as locally mirrored.
+
+## URL examples
+
+The following are illustrative route shapes, not a claim that the files are currently served:
+
+```html
+<!-- npm package: exact version and file -->
+<script src="https://cdn.raasaad.ir/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+
+<!-- cdnjs library: exact version and file -->
+<link rel="stylesheet"
+      href="https://cdn.raasaad.ir/cdnjs/bootstrap/5.3.3/css/bootstrap.min.css">
+```
+
+Always copy the exact URL and SRI value from the live RaaSaaD catalog. The examples above must not be copied as-is unless those exact artifacts appear as verified in the catalog.
+
+## Production integration rules
+
+- Pin exact versions. Do not use `latest`, `@3`, semver ranges, mutable tags or unversioned paths.
+- Preserve or update `integrity` and `crossorigin` attributes using the SRI generated for the mirrored bytes.
+- Do not assume a package's root URL is a valid browser entry point; select a concrete file listed in its manifest.
+- For ESM imports, use only documented immutable file URLs and validate transitive imports. A single mirrored entry file does not guarantee its dependency graph is mirrored.
+- Self-host CSS-referenced fonts and images as well; changing only the stylesheet URL may leave external dependencies.
+- Test the site with international egress disabled before declaring it outage-ready.
+- Keep a fallback plan under the site's own control; RaaSaaD availability does not replace application-level resilience.
+
+## Migration workflow
+
+1. Inventory all external scripts, stylesheets, fonts, ESM imports, CSS `url()` references and runtime-loaded assets.
+2. Resolve each dependency to provider, package, exact version and file path.
+3. Check RaaSaaD catalog state, license and integrity.
+4. Replace only dependencies marked Available and Verified.
+5. Update SRI hashes and any CSP allowlists.
+6. Scan CSS and transitive module references for remaining external origins.
+7. Run browser tests and an egress-blocked integration test.
+8. Monitor RaaSaaD status and review catalog freshness.
+
+## Availability and status
+
+The eventual catalog API will distinguish at least `discovered`, `eligible_pending_ingestion`, `available_verified`, `quarantined`, `denied_rights`, `stale` and `withdrawn`. Only `available_verified` is eligible for public delivery.
+
+## Important limitation
+
+A mirror cannot automatically replace external URLs already embedded in other websites. Each site must migrate its references (manually, through its build system, or through an explicitly supported integration) before an outage. RaaSaaD will provide copy-ready snippets and migration guidance; it will not silently rewrite arbitrary sites or proxy unknown requests.
