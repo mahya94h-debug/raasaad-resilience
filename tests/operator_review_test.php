@@ -14,25 +14,25 @@ function operatorReviewTests(PDO $pdo, App $app, array $auth): void
     ],JSON_THROW_ON_ERROR));
     if ($source['status'] !== 201) { throw new RuntimeException('review fixture source must be created'); }
     $id = $source['body']['id'];
-    $queue = $service->queue($operator);
+    $queue = $app->handle('GET','/v1/operator/sources/review-queue',$operator,'');
     if ($queue['status'] !== 200 || !in_array($id,array_column($queue['body']['data'],'id'),true)) {
         throw new RuntimeException('pending source must appear in operator review queue');
     }
-    $unauthorized = $service->decide($id,json_encode(['action'=>'approve','reason'=>'verified rights basis']),$auth);
+    $unauthorized = $app->handle('POST','/v1/operator/sources/'.$id.'/decision',$auth,json_encode(['action'=>'approve','reason'=>'verified rights basis']));
     if ($unauthorized['status'] !== 401) { throw new RuntimeException('operator decision requires dedicated operator token'); }
-    $missingReason = $service->decide($id,json_encode(['action'=>'approve','reason'=>'short']),$operator);
+    $missingReason = $app->handle('POST','/v1/operator/sources/'.$id.'/decision',$operator,json_encode(['action'=>'approve','reason'=>'short']));
     if ($missingReason['status'] !== 422) { throw new RuntimeException('operator decision requires meaningful reason'); }
-    $approved = $service->decide($id,json_encode(['action'=>'approve','reason'=>'Rights basis reviewed and accepted.']),$operator);
+    $approved = $app->handle('POST','/v1/operator/sources/'.$id.'/decision',$operator,json_encode(['action'=>'approve','reason'=>'Rights basis reviewed and accepted.']));
     if ($approved['status'] !== 200 || $approved['body']['status'] !== 'active') {
         throw new RuntimeException('pending source can be approved');
     }
-    $reapprove = $service->decide($id,json_encode(['action'=>'approve','reason'=>'duplicate approval attempt']),$operator);
+    $reapprove = $app->handle('POST','/v1/operator/sources/'.$id.'/decision',$operator,json_encode(['action'=>'approve','reason'=>'duplicate approval attempt']));
     if ($reapprove['status'] !== 409) { throw new RuntimeException('source transition must reject stale decisions'); }
-    $paused = $service->decide($id,json_encode(['action'=>'pause','reason'=>'Temporary policy investigation.']),$operator);
+    $paused = $app->handle('POST','/v1/operator/sources/'.$id.'/decision',$operator,json_encode(['action'=>'pause','reason'=>'Temporary policy investigation.']));
     if ($paused['status'] !== 200 || $paused['body']['status'] !== 'paused') {
         throw new RuntimeException('active source can be paused');
     }
-    $resumed = $service->decide($id,json_encode(['action'=>'resume','reason'=>'Investigation completed safely.']),$operator);
+    $resumed = $app->handle('POST','/v1/operator/sources/'.$id.'/decision',$operator,json_encode(['action'=>'resume','reason'=>'Investigation completed safely.']));
     if ($resumed['status'] !== 200 || $resumed['body']['status'] !== 'active') {
         throw new RuntimeException('paused source can be resumed');
     }
