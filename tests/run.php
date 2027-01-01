@@ -181,6 +181,9 @@ npmReplicationTests($pdo);
 require __DIR__ . '/npm_package_metadata_test.php';
 npmPackageMetadataTests($pdo);
 
+require __DIR__ . '/npm_tarball_candidate_test.php';
+npmTarballCandidateTests($pdo);
+
 require __DIR__ . '/cdn_artifact_review_test.php';
 cdnArtifactReviewTests($pdo, $app);
 
