@@ -52,6 +52,12 @@ A bounded, non-extracting EPUB validator now checks ZIP readability, the require
 
 This is structural container validation only. It is not malware scanning, active-content sanitization, EPUB rendering, rights approval, or permission to serve. The EPUB still needs the scanner gate and a separate safe-content policy before private publication or any user access.
 
+## EPUB quarantine and scan intake
+
+EPUB files now pass through the same trust boundary as PDFs: the catalog item must be operator-approved, the upload is streamed into a private mode-0700 quarantine directory under a configurable byte limit, the ZIP/EPUB container validator runs without extracting members, and the injected malware scanner must return an explicit clean verdict with engine/version evidence before the object is stored in the private content-addressed store. Infected files remain quarantined and are recorded as infected; scanner errors fail closed. The file registry now supports both PDF and EPUB media types while preserving existing PDF records.
+
+This remains an internal service, not a public upload or serving API. Structural validation and malware scanning do not sanitize every EPUB script or external reference and do not prove redistribution rights. No EPUB content is extracted, rendered, indexed or exposed to readers by this milestone.
+
 ## Remaining library work
 
 1. Implement bounded, provider-specific Open Library and Crossref connector adapters with retry/backoff, rate limits and provenance preservation.
