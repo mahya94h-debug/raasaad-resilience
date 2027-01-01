@@ -172,6 +172,9 @@ cdnProviderRegistryTests($pdo);
 require __DIR__ . '/cdnjs_catalog_connector_test.php';
 cdnjsCatalogConnectorTests();
 
+require __DIR__ . '/cdn_dependency_audit_test.php';
+cdnDependencyAuditTests();
+
 require __DIR__ . '/cdnjs_catalog_sync_test.php';
 cdnjsCatalogSyncTests($pdo);
 
