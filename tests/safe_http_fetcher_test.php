@@ -86,7 +86,7 @@ function safeHttpFetcherTests(): void
         throw new RuntimeException('safe fetcher must preserve a validated provider-specific User-Agent.');
     }
     try {
-        $agentFetcher->fetch('example.org','/',1024,false,["User-Agent: bad\\r\\nX-Evil: yes"]);
+        $agentFetcher->fetch('example.org','/',1024,false,["User-Agent: bad\r\nX-Evil: yes"]);
         throw new RuntimeException('header injection must be rejected.');
     } catch (RuntimeException $e) {
         if ($e->getMessage()==='header injection must be rejected.') { throw $e; }
