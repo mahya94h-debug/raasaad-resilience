@@ -1208,6 +1208,128 @@
           }
         }
       }
+    },
+    "/v1/operator/npm/files/review-queue": {
+      "get": {
+        "operationId": "listNpmPackageFileRightsReviewQueue",
+        "tags": [
+          "npm package files"
+        ],
+        "security": [
+          {
+            "operatorBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pending extracted npm files; parent package license is context only and is not inherited"
+          },
+          "401": {
+            "description": "Operator authentication required"
+          },
+          "422": {
+            "description": "Invalid queue limit"
+          }
+        }
+      }
+    },
+    "/v1/operator/npm/files/{fileId}/decision": {
+      "post": {
+        "operationId": "decideNpmPackageFileRights",
+        "tags": [
+          "npm package files"
+        ],
+        "security": [
+          {
+            "operatorBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action",
+                  "reason"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "deny",
+                      "revoke"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 500
+                  },
+                  "licenseId": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "licenseEvidenceUri": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 2048
+                  },
+                  "attributionText": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Independent file-level rights decision recorded"
+          },
+          "401": {
+            "description": "Operator authentication required"
+          },
+          "404": {
+            "description": "Extracted npm file not found"
+          },
+          "409": {
+            "description": "Parent package ineligible, file state invalid or private object unavailable"
+          },
+          "422": {
+            "description": "Invalid license evidence or decision"
+          }
+        }
+      }
     }
   },
   "components": {
