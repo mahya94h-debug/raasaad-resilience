@@ -87,7 +87,8 @@ final class GoogleFontsCssDeliveryService
             $bytes=(int)$artifact['byte_size'];
             if(!hash_equals((string)$face['source_uri'],(string)$artifact['source_uri']) ||
                 !preg_match('/^[a-f0-9]{64}$/D',$digest) || !hash_equals($digest,(string)$artifact['object_key']) ||
-                $bytes<4 || $artifact['media_type']!=='font/woff2' || !$this->store->isPresent($digest,$bytes)) {
+                $bytes<4 || $artifact['media_type']!=='font/woff2' ||
+                !$this->store->verify($digest) || !$this->store->isPresent($digest,$bytes)) {
                 $this->quarantineMissingObject($artifact);
                 return $this->response(503,'font_assets_not_fully_available',['Cache-Control'=>'no-store','Retry-After'=>'60']);
             }
@@ -107,7 +108,7 @@ final class GoogleFontsCssDeliveryService
         $etag='"'.hash('sha256',$css).'"';
         $responseHeaders=$this->corsHeaders()+[
             'Content-Type'=>'text/css; charset=utf-8',
-            'Cache-Control'=>'public, max-age=300',
+            'Cache-Control'=>'public, max-age=300, must-revalidate',
             'ETag'=>$etag,
             'Content-Length'=>(string)strlen($css),
         ];
@@ -156,6 +157,7 @@ final class GoogleFontsCssDeliveryService
             'Access-Control-Allow-Origin'=>'*',
             'Access-Control-Allow-Methods'=>'GET, HEAD, OPTIONS',
             'Access-Control-Allow-Headers'=>'If-None-Match',
+            'Access-Control-Expose-Headers'=>'ETag, Content-Length',
             'Cross-Origin-Resource-Policy'=>'cross-origin',
             'X-Content-Type-Options'=>'nosniff',
         ];
