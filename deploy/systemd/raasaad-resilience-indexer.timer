@@ -1,0 +1,11 @@
+[Unit]
+Description=Schedule RaaSaaD Resilience CDXJ index rebuild
+
+[Timer]
+OnCalendar=*-*-* 04:15:00 UTC
+RandomizedDelaySec=15m
+Persistent=true
+Unit=raasaad-resilience-indexer.service
+
+[Install]
+WantedBy=timers.target
