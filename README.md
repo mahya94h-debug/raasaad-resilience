@@ -14,6 +14,7 @@ Keep important, lawfully accessible digital knowledge available during outages, 
 - **Digital Library:** discovery and indexing of openly licensed, public-domain, or explicitly authorized books and documents. The initial metadata-only intake and rights-review foundation is implemented; provider synchronization and file ingestion remain future work.
 - **Website Backup:** opt-in, authenticated backups for site owners; encrypted in transit and at rest.
 - **Recovery:** documented, tested restoration workflows for participating sites.
+- **CDN & Package Mirror (planned):** a domestic, version-pinned mirror for eligible public web dependencies (JavaScript, CSS, fonts and package artifacts), with provider catalog synchronization, rights review, integrity verification and developer migration guidance.
 - **Distribution:** resilient delivery of approved public material from multiple independent storage locations.
 - **Public API:** stable interfaces for RaaSaaD applications and approved integrations.
 
@@ -44,4 +45,4 @@ The systemd units are prepared but not installed or running in production. The r
 
 ## Development
 
-See [Control-plane setup](docs/CONTROL-PLANE.md), [Architecture](docs/ARCHITECTURE.md), [Security](SECURITY.md), [Threat model](docs/THREAT-MODEL.md), [Roadmap](docs/ROADMAP.md), and [Operations](docs/OPERATIONS.md).
+See [CDN mirror architecture](docs/CDN-MIRROR-ARCHITECTURE.md), [provider policy matrix](docs/CDN-PROVIDER-MATRIX.md), [CDN developer guide](docs/CDN-DEVELOPER-GUIDE.md), [CDN threat model](docs/CDN-THREAT-MODEL.md), [Control-plane setup](docs/CONTROL-PLANE.md), [Architecture](docs/ARCHITECTURE.md), [Security](SECURITY.md), [Threat model](docs/THREAT-MODEL.md), [Roadmap](docs/ROADMAP.md), and [Operations](docs/OPERATIONS.md).
