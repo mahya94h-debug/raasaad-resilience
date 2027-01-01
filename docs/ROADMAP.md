@@ -85,7 +85,8 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [x] Implement the official npm replication change-feed follower with opaque sequence checkpoints, transactional package-ID queueing, deletion handling and bounded scheduled batches (activation pending).
 - [x] Fetch bounded abbreviated npm packuments separately from `registry.npmjs.org`, validate package/version/dependency/tarball metadata and persist immutable snapshots; tarball ingestion and rights approval remain separate.
 - [x] Add a bounded jsDelivr exact-version metadata adapter for npm/scoped npm and GitHub package file manifests, hashes and npm entrypoints; no global catalog crawl or auto-ingestion.
-- [ ] Connect jsDelivr metadata to durable package-priority queues and participating-site dependency observations.
+- [x] Connect exact npm tarball candidates to a durable jsDelivr metadata queue with leases, bounded retries, file manifests, sizes, SHA-256 metadata hashes and entrypoint snapshots; no bytes or rights are auto-approved.
+- [ ] Add participating-site dependency observations, dependency-graph closure and popularity-based prioritization.
 - [x] Implement operator-only rights review queue with fail-closed license evidence, attribution, deny and revocation decisions.
 - [ ] Implement provider-specific license evidence, attribution and takedown policy records.
 - [x] Implement approval-triggered, leased and retryable cdnjs ingestion jobs with stale-lease protection, bounded attempts and rights-revocation cancellation.
