@@ -105,9 +105,10 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [x] Add a batch npm static-file availability API that exposes local URLs and SRI only for fully verified, independently approved files.
 - [x] Add exact cdnjs artifact availability checks so offline site-audit candidates can be verified by package, version and file path before migration.
 - [x] Add an explicit operator command to discover exact older cdnjs versions outside the rolling latest-version window without downloading or approving assets.
-- [ ] Add npm package-file availability inventory, dependency-graph closure reporting and npm CLI outage integration tests.
+- [x] Add exact npm package-file availability inventory for independently approved local files.
+- [ ] Add full npm dependency-graph closure reporting and npm CLI outage integration tests.
 - [x] Integrate safe extraction with private content-addressed storage, per-file scanning, strict package/global quotas and rights-pending file records; no public delivery.
-- [ ] Add file-level rights review and local jsDelivr-compatible static-file URLs.
+- [x] Add file-level rights review and local jsDelivr-compatible static-file URLs, with parent-package revocation checks and bounded caching.
 - [x] Add operator-gated npm tarball ingestion with strong SRI verification, package-manifest identity binding, fail-closed ClamAV scanning and private SHA-256 object storage; public npm registry delivery remains pending.
 - [x] Implement rights-gated immutable npm tarball object publication with strong SRI, package-coordinate and private-object digest verification.
 - [x] Implement read-only npm-compatible packument and exact tarball routes with scoped package support, local-only version filtering, rewritten tarball URLs, local integrity metadata, ETags and no upstream fallback.
@@ -120,7 +121,8 @@ The detailed architecture and provider policy live in [CDN mirror architecture](
 - [ ] Complete production range/load verification, purge propagation and immutable-cache policy for all providers.
 - [x] Implement public verified catalog search API and measured status endpoint with no fabricated coverage percentage.
 - [x] Publish a Persian developer portal page with search, copy-ready URLs/SRI and migration guidance.
-- [ ] Implement developer portal and migration guidance for scripts, stylesheets, fonts, CSS assets and ESM dependency graphs.
+- [x] Publish Persian developer guidance for CDNJS, npm static files and local Google Fonts, plus offline site audit and migration-plan tools.
+- [ ] Extend the interactive portal with full script/stylesheet/ESM dependency-graph closure and migration verification.
 - [ ] Implement truthful coverage dashboards (catalog, artifact, observed dependency coverage, freshness and integrity denominators).
 - [ ] Complete outage-mode, load, abuse, rights-revocation, restore and security tests before any production approval.
 - [ ] Provision and verify `cdn.raasaad.ir`, TLS, storage capacity, bandwidth, replication and monitoring only after explicit production approval.
