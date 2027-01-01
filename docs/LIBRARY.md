@@ -40,6 +40,12 @@ An approval is an internal metadata review decision, not a legal opinion or auto
 
 The catalog stores bibliographic metadata, provider identity, rights evidence, source URLs, identifiers, review state and metadata digest. It does not store book bytes, private credentials, provider API keys or personal reader data. No public catalog listing or content-serving endpoint is added by this change.
 
+## Controlled PDF intake foundation
+
+A private PDF intake service is implemented for approved catalog records. It accepts only `.pdf` names and `application/pdf`, enforces a configurable byte ceiling (25 MiB by default, hard-capped at 100 MiB), checks the PDF header and terminal marker, writes the upload to a mode-0700 quarantine directory, and records scan state. Only a scanner result explicitly marked `clean` with engine/version evidence permits copying the bytes into the private content-addressed object store. An infected result remains quarantined and is recorded as infected; scanner errors or unavailable scanners fail closed and leave the file quarantined. `ClamAvScanner` implements clamd `INSTREAM` over a configured Unix/TCP socket with bounded timeouts.
+
+This is an internal library primitive, not an upload API or public serving endpoint. A clean scan does not establish copyright permission, document safety, or permission to serve. Objects remain private; PDF parsing, active-content sanitization, EPUB/ZIP intake, OCR, extraction, public access, takedown and retention remain separate gates. Production must provision and monitor ClamAV and configure its socket before enabling any worker that invokes this service.
+
 ## Remaining library work
 
 1. Implement bounded, provider-specific Open Library and Crossref connector adapters with retry/backoff, rate limits and provenance preservation.
