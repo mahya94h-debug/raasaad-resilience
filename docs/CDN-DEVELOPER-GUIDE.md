@@ -33,6 +33,20 @@ php bin/audit-site-cdn-dependencies.php ./dist --json --output=./cdn-audit-repor
 
 It inventories recognized cdnjs, jsDelivr npm, unpkg and Google Fonts URLs without network requests, uploading data or modifying your site. Candidate URLs in the report are not availability confirmations. Check exact npm file coordinates with the batch availability API, and use Google Fonts only when its family endpoint reports a complete snapshot. Review unsupported, dynamic and unpinned references manually; this scanner does not prove full dependency-graph closure.
 
+## Check exact cdnjs files before migration
+
+Submit exact coordinates from the offline audit report:
+
+~~~json
+{
+  "artifacts": [
+    {"provider":"cdnjs","package":"jquery","version":"3.7.1","path":"jquery.min.js"}
+  ]
+}
+~~~
+
+POST this body to https://cdn.raasaad.ir/v1/cdn/availability. Only entries with available=true include a usable local URL and SHA-256/SHA-384/SHA-512 SRI. An absent, disabled, rights-pending or unverified file never receives a URL.
+
 ## npm static package files
 
 When an extracted package file has its own rights approval and the parent package remains verified, use the exact npm coordinate:
