@@ -186,7 +186,7 @@ function npmRegistryReadTests(PDO $pdo): void
     if ($state->fetchColumn() !== 'quarantined') {
         throw new RuntimeException('missing npm objects must be quarantined and audited.');
     }
-    $wrongHost = $app->handle('GET','/npm/raasaad-local-registry-test',$headers+['Host'=>'raasaad.ir'],'');
+    $wrongHost = $app->handle('GET','/npm/raasaad-local-registry-test',array_merge($headers,['Host'=>'raasaad.ir']),'');
     if ($wrongHost['status'] !== 421) {
         throw new RuntimeException('npm registry must be restricted to the CDN hostname.');
     }
