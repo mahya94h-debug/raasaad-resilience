@@ -89,7 +89,11 @@ final class CaptureWorker
             return $this->reportFailure($captureId, $leaseToken, 'storage_failed');
         }
 
-        $completed = ($this->complete)($captureId, $leaseToken, $stored['sha256']);
+        try {
+            $completed = ($this->complete)($captureId, $leaseToken, $stored['sha256']);
+        } catch (Throwable) {
+            return ['status'=>'completion_pending','captureId'=>$captureId,'sha256'=>$stored['sha256'],'bytes'=>$stored['bytes']];
+        }
         if (($completed['status'] ?? 0) !== 200) {
             return ['status'=>'completion_pending','captureId'=>$captureId,'sha256'=>$stored['sha256'],'bytes'=>$stored['bytes']];
         }
