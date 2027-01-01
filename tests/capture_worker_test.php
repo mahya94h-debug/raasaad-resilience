@@ -21,7 +21,7 @@ function captureWorkerTests(): void
             ]];
         },
         static fn (string $host, string $path): array => [
-            'status'=>200,'headers'=>['content-type'=>'text/html'],'body'=>'<html>ok</html>',
+            'status'=>200,'headers'=>['content-type'=>'text/html'],'body'=>'<html>ok</html>','finalUrl'=>'https://example.org/public',
         ],
         static function (string $id, string $token, string $sha) use (&$completed): array {
             $completed[] = [$id,$token,$sha];
@@ -34,11 +34,15 @@ function captureWorkerTests(): void
         $store
     );
     $result = $worker->runOnce();
-    $expected = hash('sha256','<html>ok</html>');
-    if ($result['status'] !== 'stored' || $result['sha256'] !== $expected ||
-        $result['bytes'] !== strlen('<html>ok</html>') || count($completed) !== 1 || $completed[0][2] !== $expected ||
-        !$store->verify($expected) || $failed !== []) {
-        throw new RuntimeException('worker must fetch, content-address, and acknowledge a successful capture');
+    $storedSha = $completed[0][2] ?? '';
+    $storedStream = $store->open($storedSha);
+    $storedBytes = stream_get_contents($storedStream);
+    fclose($storedStream);
+    if ($result['status'] !== 'stored' || $result['sha256'] !== $storedSha ||
+        $result['bytes'] !== strlen($storedBytes) || count($completed) !== 1 ||
+        !$store->verify($storedSha) || !str_starts_with($storedBytes, 'WARC/1.1') ||
+        !str_contains($storedBytes, '<html>ok</html>') || $failed !== []) {
+        throw new RuntimeException('worker must fetch, content-address, and acknowledge a successful WARC capture');
     }
 
     $failureWorker = new CaptureWorker(
